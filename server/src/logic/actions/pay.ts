@@ -122,7 +122,7 @@ export const PAYABLE_TYPES = [
     "peekOpponentHand", "revealHandCard", "sequence", "if", "simultaneous", "moveSoulCore", "swapLifeSoulCoreWithSelfCore", "treatAsUnblocked", "skipBpCompare", "skipDrawStep", "renjin", "heavyExhaust", "peekOpponentBurst", "repeatBurstEffect",
     "discardUnder", "moveKourinOrigin", "endAttackStepAfterBattle", "endBattle", "destroyBrave", "removeOneOfAnyType", "activateBurstIgnoringCondition",
     "remainOnFieldSelf", "revealOpen", "peekOwnDeckTop", "openBothSummon", "combineOwnBrave", "skipHostUTrigger", "lineUp", "loseGame", "fireSoulDrives",
-    "magicFreeUseFromHandOrTegamoto", "magicFreeUseFromTrash", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "excludeDeckAndTrash",
+    "magicFreeUseFromHandOrTegamoto", "magicFreeUseFromTrash", "useMagicFromHand", "directAttack", "negateOpponentEffectsOnOwnOne", "moveCoresFromSpirit", "fireEffect", "extraTurnAfterThis", "swapOpponentSteps", "useAccel", "useChangeFree", "fireLastMovedTrigger", "borrowOpponentSummonEffect", "returnSpiritAndSummonByName", "withChosenSpiritColor", "excludeDeckAndTrash",
     "grandwalkerCores", "placeGrandwalkerCores", "takeGrandwalkerCores", "destroyGrandwalker", "useGrandwalkerSkill", "useGrandwalkerDomain", "discardAndFireSummonAsSkill", "tenshin", "chooseActionMode", "chooseOneCost", "returnLastUsedMagicToHand", "addDrawStepCount", "redirectUsedMagic", "endCurrentStep", "mirrorNextOpponentSteps", "replaceNextOwnSteps", "suppressOpponentEffectsAndBurstsInternal", "negateActiveMagicOrAccel", "negateOneSymbol", "flipBackToFront", "flipOwnFrontSpirit", "pay",
 ] as const
 

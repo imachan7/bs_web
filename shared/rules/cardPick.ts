@@ -151,6 +151,10 @@ export function matchesPick(
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
         if (!needles.some((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
+    if (pick.nameIncludesAll !== undefined) {
+        const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []
+        if (!pick.nameIncludesAll.every((n) => c.name.includes(n) || granted.some((g) => g.includes(n)))) return false
+    }
     if (pick.nameNotContains !== undefined) {
         const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
         const granted = board !== undefined && pid !== undefined ? grantedZoneNames(board, pid, id, zone) : []

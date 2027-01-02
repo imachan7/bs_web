@@ -294,3 +294,5 @@ export type InternalAction =
       | { kind: "voidOneToLife"; instId: string; sourceId: string | null; lifeGainReplaceDeclinedIds: string[] }
       | { kind: "trashNonSoulOneToLife"; instId: string; lifeGainReplaceDeclinedIds: string[] }
   )) // 内部専用。F53B-9（BS53-X05・Q8433）：replaceOwnLifeGain の確認待ちで「置き換えない」を選んだときに本来のライフ増加処理を再開する
+ | { type: "destroyBorrowedSummonTargetInternal"; targetInstanceId: string; isCombinedBrave: boolean } // 内部専用。C15B-10（CB15-064）：借りた召喚時効果の解決後に、バースト召喚時なら元の相手スピリット/ブレイヴを破壊する
+ | { type: "grandwalkerReviveDecideInternal"; gwOwnerPid: PlayerId; gwInstanceId: string; sourceInstanceId: string; effectId: string; destroySourceName: string; byOpponent: boolean; braveCantRemain: boolean; suppressOwnEffects: boolean } // 内部専用。C15B-13（CB15-071）：創界神ネクサス破壊時の「フィールドに残ることができる」の確認結果を受けて残置または破壊を確定する

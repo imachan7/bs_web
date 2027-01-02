@@ -802,6 +802,7 @@ export type EffectDefTrigger =
               | { event: "ownSpiritAttack"; subject: ResolvedTargetFilter }
               | { event: "opponentSpiritVanished" }
               | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
+              | { event: "ownMagicUsed"; magicPick: CardPick } // C15B-11（CB15-068）：自分が指定条件のマジックカードを使用したとき
           optional: true
           oncePerTurn: true
           onceScope: "name"
@@ -815,6 +816,7 @@ export type EffectDefTrigger =
               | { event: "ownSpiritAttack"; subject: ResolvedTargetFilter }
               | { event: "opponentSpiritVanished" }
               | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
+              | { event: "ownMagicUsed"; magicPick: CardPick } // C15B-11：自分が指定条件のマジックカードを使用したとき
           optional: true
           oncePerTurn?: never
           onceScope?: never

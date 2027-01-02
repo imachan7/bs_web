@@ -17,6 +17,7 @@ const GATE_TYPES = new Set([
     "castKourinOriginMagic", // kourinOriginMagic.ts が破棄する煌臨元マジックの選択（「発揮しない」含む）を対話では必ず出す（BS43-057-3）
     "reduceCoresToTotal", // reduceCoresToTotal.ts が代価の事前判定＋対象変更確認→代価支払いを通す（CB10-XX01・Q13967）
     "payUpToCostTiers", // payUpToCostTiers.ts が支払うコストの確認を対話で必ず出す（C13B-16・CB13-X05）
+    "returnSpiritAndSummonByName", // returnAndSummonByName.ts が任意確認（requestActivationConfirm）と戻す対象選択を通す（C15B-14・CB15-074）
 ])
 // EffectDef の kind
 const GATE_KINDS = new Set([
