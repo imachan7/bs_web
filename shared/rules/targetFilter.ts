@@ -239,6 +239,10 @@ export function matchesTarget(
     if (filter.braveFamily !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => matchesFamilyFilter(board, ownerPid, b, filter.braveFamily!))) return false
     // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
     if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
+    if (filter.braveNameContains !== undefined) {
+        const names = Array.isArray(filter.braveNameContains) ? filter.braveNameContains : [filter.braveNameContains]
+        if (!bravesOf(board.players[ownerPid], inst).some((b) => names.some((n) => cardNameContains(b, n)))) return false
+    }
     if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
     if (filter.combinedWithSagaBrave === true && !bravesOf(board.players[ownerPid], inst).some((b) => isSagaBrave(b.cardId))) return false
     if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false

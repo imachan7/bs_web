@@ -2358,9 +2358,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DrawAction`（型）
 - `DestroyGrandwalkerAction`（型）
 - `RemoveOneAction`（型）
+- `TakeGrandwalkerCoresAction`（型）
 - `TimedEffectAction`（型）
 - `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
-- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
+- `pickFirstMembers`（fn）：書ける組は次の3つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -4505,6 +4506,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
 - `ownLifeLostByOpponentHandMagicItems`（fn）
 - `opponentKaihouActivatedHandMagicItems`（fn）：F52B-11（BS52-076・Q25701〜Q25702）：相手が効果名に「界放」を含む効果を発揮したとき（コア移動0個でも可）、
+- `opponentSpiritAttackedHandMagicItems`（fn）：C13B-11（CB13-076・Q26312）：相手のスピリットがアタックしたとき、アタック時効果より先にただちに無償使用できる手札マジック
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）

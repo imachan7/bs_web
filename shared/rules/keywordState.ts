@@ -26,7 +26,7 @@ import { unknownCondition } from "../unknownCondition"
 import { checkAuraCondition, countSpiritsWeighted, effectiveBp } from "./bp"
 import { hostsForWhileCombined } from "./imajin"
 import { selfHasSoulCore, soulCoreInZone } from "./soulCore"
-import { canDiscardHand, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
+import { canDiscardHand, canExhaustNexus, timedContentsOn, timedKeywords, zoneSpiritEffectsDisabled } from "./constraints"
 import { braveHostAccepts, combinedGateOk, continuousNegatedFor, effectActiveOnBoard, entryActive, type BraveHostEffect } from "./effectStop"
 import { bravesOf, lentSpiritsOf, cardHasColor, cardHasKourin, combinedBraveColorsOk, combinedBraveEntryOk, hostsOf, ownAllHaveTeam, currentLevel, effectActiveAtLevel, effectActiveOn, effectSources, instColors, instEffectsSuppressed, instFamilies, instHasColor, instHasCost, instIsCombined, instIsVanilla, isVanillaCard, isVirtualSource, keywordMatches, battlers } from "./level"
 import { fieldCandidates, instMatchesCostFilter, matchesTarget } from "./targetFilter"
@@ -591,6 +591,8 @@ export function flashSummonExhaustNexusCandidates(
     pid: PlayerId,
     filter: { color: Color; family: string },
 ): CardInstance[] {
+    // BS09-063 花の宮殿：疲労させられないネクサスでは払えない
+    if (!canExhaustNexus(board, pid)) return []
     return board.players[pid].field.nexuses.filter(
         (n) => !n.isRested && !isWaiting(n) && instColors(n).includes(filter.color) && instFamilies(n).includes(filter.family),
     )

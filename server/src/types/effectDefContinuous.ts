@@ -1200,6 +1200,8 @@ export type EffectDefContinuous =
           // opponent＝相手の、filter に合うスピリットすべての効果を止める（BS43-059-1。Q6984）
           kind: "effectStop"
           levels: number[] | null
+          whileCombined?: WhileCombined
+          condition?: AuraCondition
           stop:
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }

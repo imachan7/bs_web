@@ -88,6 +88,7 @@ export function effectStoppedFor(
                 for (const effect of card(source.cardId).effects) {
                     if (effect.kind !== "effectStop") continue
                     if (!effectActiveOnBoard(board, stopperPid, source, effect, level)) continue
+                    if (effect.condition !== undefined && !checkAuraCondition(board, stopperPid, effect.condition, source)) continue
                     const stop = effect.stop
                     if (stop.side === "both" && "kinds" in stop) {
                         // F54A-13（BS54-TX02・Q23196〜Q23203）：場の本来のコスト上限以下・minColors色以上の指定種別すべての効果を発揮させない
