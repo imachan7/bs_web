@@ -12,7 +12,7 @@ import { collectBounceLeaveRebirths, notifyTrashGained } from "./rebirth"
 import { collectBounceLeaveKongenKaiki } from "./kongenKaiki"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
-import { effectSources, instKind, battlers } from "../../../shared/rules"
+import { effectSources, effectiveBp, instKind, battlers } from "../../../shared/rules"
 import { timedContentsOn } from "../../../shared/rules/constraints"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
@@ -24,7 +24,7 @@ import { fireFieldEventTriggers, groupOnceUsed, notifyHandGained } from "./field
 import { mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
-import { recordLeftCost } from "./record"
+import { recordLeftBp, recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
@@ -168,6 +168,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     const suppressLeave = bounceSuppressLeaveEffects || isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "return", undefined)
     inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(suppressLeave ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(deferStay ? { stayDeferred: true as const, stayDeferredTo: to as "hand" | "deckTop" | "deckBottom" | "tegamoto" } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
+    if (instKind(inst) === "spirit" || instKind(inst) === "ultimate") recordLeftBp(state, inst.cardId, effectiveBp(state, ownerPid, inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
 }

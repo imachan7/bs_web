@@ -1,5 +1,4 @@
 // smoke パート2495：CB16 u03 13枚（14面：CB16-041〜053・CB16-050_B）と部品（C16B-1〜C16B-9・unblockedOnly）の動作検証
-// 注意：CB16-042 の 2 つ目の効果（《零転醒》でカウントを0として扱う：C16A-2）は別担当待ちのため未テスト
 import {
     applyDeclaredBursts,
     assert,
@@ -17,6 +16,7 @@ import { CARD_DB, createInstance } from "../../server/src/logic/GameState"
 import { attachBrave, destroyCombinedBrave } from "../../server/src/logic/brave"
 import { addCount } from "../../server/src/logic/count"
 import { fireQueuedDestroyBursts } from "../../server/src/logic/destroyedBursts"
+import { collectAttackRebirths } from "../../server/src/logic/rebirth"
 import { destroySpirit } from "../../server/src/logic/removal"
 import { refreshLevelAsOverrides } from "../../server/src/logic/state/continuous"
 import { millDeck } from "../../server/src/logic/zones/mill"
@@ -497,6 +497,56 @@ function baseState(): GameState {
     if (e3 && e3.kind === "activated") resolveAction(s, "p1", c42, e3.action)
     assert(!arios.isRested, "CB16-042 e3: 名称に「アリオス」を含むスピリットを回復できる")
     assert(other.isRested, "CB16-042 e3: 「アリオス」を含まないスピリットは回復しない")
+}
+
+// 2g. CB16-042 e2：CBの自分のスピリットが《零転醒》を発揮するときカウントを0として扱う
+{
+    CARD_DB.set("T2495-ZREB-CB", {
+        cardId: "T2495-ZREB-CB", name: "テスト零転醒CB", type: "spirit", colors: ["blue"], cost: 4, reduction: [], family: ["CB"],
+        levels: [{ level: 1, cores: 1, bp: 4000 }], symbol: ["blue"], flash: false, rarity: "C", limited: false, effect: "", effects: [],
+        face: "front", backFace: "T2495-ZREB-BACK",
+        rebirth: [{ name: "零転醒", levels: [1], countMax: 3, when: [{ on: "selfAttacks" }], countAdd: 1, pay: null }],
+    } as unknown as CardData)
+    CARD_DB.set("T2495-ZREB-NONCB", {
+        cardId: "T2495-ZREB-NONCB", name: "テスト零転醒非CB", type: "spirit", colors: ["blue"], cost: 4, reduction: [], family: ["MS"],
+        levels: [{ level: 1, cores: 1, bp: 4000 }], symbol: ["blue"], flash: false, rarity: "C", limited: false, effect: "", effects: [],
+        face: "front", backFace: "T2495-ZREB-BACK",
+        rebirth: [{ name: "零転醒", levels: [1], countMax: 3, when: [{ on: "selfAttacks" }], countAdd: 1, pay: null }],
+    } as unknown as CardData)
+    CARD_DB.set("T2495-REB-CB", {
+        cardId: "T2495-REB-CB", name: "テスト通常転醒CB", type: "spirit", colors: ["blue"], cost: 4, reduction: [], family: ["CB"],
+        levels: [{ level: 1, cores: 1, bp: 4000 }], symbol: ["blue"], flash: false, rarity: "C", limited: false, effect: "", effects: [],
+        face: "front", backFace: "T2495-ZREB-BACK",
+        rebirth: [{ name: "転醒", levels: [1], countMax: 3, when: [{ on: "selfAttacks" }], countAdd: 1, pay: null }],
+    } as unknown as CardData)
+    CARD_DB.set("T2495-ZREB-BACK", {
+        cardId: "T2495-ZREB-BACK", name: "テスト零転醒裏面", type: "spirit", colors: ["blue"], cost: 4, reduction: [], family: ["CB"],
+        levels: [{ level: 1, cores: 1, bp: 6000 }], symbol: ["blue"], flash: false, rarity: "C", limited: false, effect: "", effects: [],
+        face: "back", frontCardId: "T2495-ZREB-CB",
+    } as unknown as CardData)
+
+    const itemsOf = (s: GameState, inst: CardInstance) => {
+        const items: any[] = []
+        collectAttackRebirths(s, "p1", [inst], [], items, "test-atk")
+        return items
+    }
+
+    // CB16-042 がいないとき：カウント4では《零転醒》不可
+    const sNo = baseState()
+    addCount(sNo, "p1", 4)
+    const cbOnly = putOnField(sNo, "p1", "T2495-ZREB-CB", 1)
+    assert(itemsOf(sNo, cbOnly).length === 0, "CB16-042 e2: CB16-042がいないときはカウント4で《零転醒》不可")
+
+    // CB16-042 がいるとき：CBの《零転醒》のみ可、非CBと通常《転醒》は不可
+    const s = baseState()
+    addCount(s, "p1", 4)
+    putOnField(s, "p1", "CB16-042", 1)
+    const cbZero = putOnField(s, "p1", "T2495-ZREB-CB", 1)
+    const nonCbZero = putOnField(s, "p1", "T2495-ZREB-NONCB", 1)
+    const cbNorm = putOnField(s, "p1", "T2495-REB-CB", 1)
+    assert(itemsOf(s, cbZero).length === 1, "CB16-042 e2: CB16-042がいればカウント4でもCBの《零転醒》可")
+    assert(itemsOf(s, nonCbZero).length === 0, "CB16-042 e2: CB以外は《零転醒》でも不可")
+    assert(itemsOf(s, cbNorm).length === 0, "CB16-042 e2: 通常の《転醒》はCBでも不可")
 }
 
 // -----------------------------------------------------------------------------

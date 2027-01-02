@@ -388,7 +388,7 @@ export type EffectAction =
  | { type: "markNoRefreshTarget"; picked?: Runtime<PickedTargets>} // 相手の疲労状態のスピリット1体を「回復できない」と指定する。発生源＝selfに noRefreshTargetInstanceId として記録し、**selfが疲労状態で持ち主のフィールドにいる間**だけ効く（PhaseManagerのリフレッシュステップがisRefreshBlockedByMarkで参照）。対象は実効BP最大の1体を自動選択する決定的簡略化（アタック宣言中に発火しうるため pendingChoice を立てない）
  | { type: "toTegamoto"; count: number | "any"; upTo?: number; pick?: CardPick; open?: true; placed?: Runtime<string[]>; awaitingSkip?: Runtime<true>; anyMax?: Runtime<number>} // count:"any"＝好きなだけ（0枚も可）。open＝オープンして相手に提示（Q22703）。手元のカードは置いた効果を問わず手札と同様に使える（2026-11-29 ユーザー）。lastMoved に書く。placed／awaitingSkip／anyMax は内部用（anyMax は pay が後半を解決しきれる数として渡す上限）
  | { type: "toTegamoto"; side: "opponent"; count: number; random: true } // F46-11（BS46-033）：相手の手札を内容を見ないでランダムに相手の手元に置き、置いたカードを recordMoved へ残す（手札耐性を通す）
- | { type: "toTegamoto"; side: "opponent"; count: "all"; open: true } // C13B-17（CB13-X06 ダブルオーライザー）：相手の手札すべてをオープンして相手の手元に置く（手札耐性があるカードは手札に残る）
+ | { type: "toTegamoto"; side: "opponent" | "both"; count: "all"; open: true } // C13B-17（CB13-X06 ダブルオーライザー）・C16B-19（CB16-XX01）：相手（またはお互い）の手札すべてをオープンして持ち主の手元に置く（手札耐性があるカードは手札に残る）
  | PayUpToCostTiersAction
  // **置くのを全部済ませてからまとめてドローする**。1枚ごとにドローすると、引いたマジックカードをそのまま次に置けてデッキが尽きるまで回せてしまう（drawPerHandDiscard と同じ不具合。2026-08-10 修正）。
  // interactiveTargets時はcard choice（cardZone:"hand"、optional=スキップ可）を1枚ずつ繰り返し、スキップ・max到達・手札のマジックが尽きた時点でドロー。自動時は該当カードをmax枚まで（未指定なら全部）一括移動して同数ドロー（決定的簡略化）
@@ -411,6 +411,7 @@ export type EffectAction =
  | { type: "flip"; side: "own"; targetType: "nexus" | "spirit"; face: "front"; color?: Color | Color[]; count: 1; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // 転醒カードを裏返す効果（TENSEI.md §3・§4。コアの欄は型に持たない：Q1283。転醒として扱う：Q1278。1枚のみ）
  | { type: "flipBackToFront"; cores: "allToReserve" | "keep" } // F55C-10（BS55-TX04(B)）・CB13-046（Q14200）：転醒後を転醒前へ戻す（allToReserve＝全コアをリザーブへ・coresProtected貫通：Q23218、keep＝コアをそのまま残す。転醒ではないのでカウント増減・転醒時効果なし）
  | { type: "flipOwnFrontSpirit"; filter: ResolvedTargetFilter; choosing?: Runtime<true>; picked?: Runtime<PickedTargets> } // F55C-11（BS55-X03）：条件一致する自分の転醒前スピリット1体を裏返す（payのコストとしても使用可）
+ | { type: "flipSummonedRebirthBrave"; confirmed?: Runtime<true>; targetInstanceId?: Runtime<string> } // C16B-18（CB16-078）：直前の効果で召喚した転醒前ブレイヴをカウント条件を無視して任意で転醒させる（Q26363）
  | { type: "placeSelfOnField"; ask?: true } // ask＝置く前に確認（BSC18-042）。このマジック自身を、破棄条件を満たすまで自分のフィールド（PlayerState.field.magics）に置く。
  // 使用直後（トラッシュへ置かれた直後）のこのカードをトラッシュから取り上げて移す。同じカードの他の効果エントリ（levels:null）が
  // effectSources() 経由で継続効果・fieldEvent として効き始める（BS19-099 等）

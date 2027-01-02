@@ -3023,7 +3023,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `queueHandGained`（fn）：破壊の確定で手札に加わった分（BS33-028-2）の「手札が増えた」出来事を列へ積む。
 - `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
-- `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
 - `fireDeployColumn`（fn）：配置の誘発を発火する。onDeploy が null なら『配置時』効果は発揮しない（《神託》と「配置されたとき」は止まらない）。
 - `resolveCollected`（fn）：集めた列を解決する。効果の中なら、その効果の出口の列へ積む
@@ -3966,6 +3965,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `placeNexusOnField`（fn）
 - `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）。
 
+## server/src/logic/notifyNexusDeployed.ts
+
+- `notifyNexusDeployed`（fn）
+
 ## server/src/logic/oncePerGameKeyword.ts
 
 - `claimGameKeyword`（fn）
@@ -4063,6 +4066,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordMoved`（fn）：scope は書く側が**開始時に控えた**枠を渡す（途中の誘発が recordScope を変えても自分の枠に書くため）
 - `recordLeftCost`（fn）：効果で場から移すスピリットの、待機状態に入ったときのコスト（「この効果で〜を戻したとき」の続きは待機中に解決するので、
 - `lastLeftCostOf`（fn）
+- `recordLeftBp`（fn）
+- `lastLeftBpOf`（fn）
 - `recordLeftCombined`（fn）
 - `lastLeftCombinedOf`（fn）
 - `lastMovedOf`（fn）

@@ -10,6 +10,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems } from "./handFreeSummon"
+import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
 import { attackLifeLostHandItems, countIncreasedHandItems, opponentHandAddedHandItems, opponentLifeLostHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
@@ -1722,14 +1723,8 @@ export function fireQueuedHandGained(state: GameState): void {
     }
 }
 
-// フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
-// 通常の配置（setNexus.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
-// いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
-export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?: CardInstance): void {
-    if (state.winner) return
-    const info = inst ? { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] } : undefined
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, nexusDeployedHandItems(state, ownerPid, inst))
-}
+import { notifyNexusDeployed } from "./notifyNexusDeployed"
+export { notifyNexusDeployed }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
 //   ・fireSummonTrigger    … 置かれたネクサス自身の『このネクサスの配置時』（trigger:"onSummon"）
@@ -1830,6 +1825,7 @@ export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: Car
     items.push(...oracle)
     if (state.winner) return
     const deployInfo = { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] }
+    collectTrashReturnOnEvent(state, { event: "ownNexusDeployed", pid: ownerPid, subject: inst }, items)
     fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, nexusDeployedHandItems(state, ownerPid, inst), undefined, undefined, items)
     resolveCollected(state, items)
 }

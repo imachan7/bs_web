@@ -332,49 +332,56 @@ const fireMagicFlashFromTegamotoHandler: ActionHandler<"fireMagicFlashFromTegamo
 const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, chosenCardIndex } = ctx
     if ("side" in action) {
-        const oppPlayer = state.players[opp]
-        if (handImmuneFor(state, opp, ctx.srcType)) {
-            log(state, `${sourceName}：${oppPlayer.name}の手札は効果を受けない。`)
-            recordMoved(state, [])
-            return
-        }
-        const pool = oppPlayer.hand.map((_, i) => i)
-        const isAll = action.count === "all"
-        const picked: number[] = []
-        if (isAll) {
-            picked.push(...pool)
-        } else {
-            for (let i = 0; i < action.count && pool.length > 0; i++) {
-                const k = Math.floor(Math.random() * pool.length)
-                picked.push(pool.splice(k, 1)[0]!)
-            }
-        }
-        const movedIds: string[] = []
-        const revealedImmune: string[] = []
-        for (const idx of picked.sort((a, b) => b - a)) {
-            const cardId = oppPlayer.hand[idx]
-            if (cardId === undefined) continue
-            if (handCardSelfImmune(state, opp, cardId)) {
-                revealedImmune.push(cardId)
+        const targets: PlayerId[] = action.side === "both" ? [owner, opp] : [opp]
+        const ownMovedIds: string[] = []
+        const allMovedIds: string[] = []
+        for (const tpid of targets) {
+            const targetPlayer = state.players[tpid]
+            const isOpp = tpid !== owner
+            if (isOpp && handImmuneFor(state, tpid, ctx.srcType)) {
+                log(state, `${sourceName}：${targetPlayer.name}の手札は効果を受けない。`)
                 continue
             }
-            oppPlayer.hand.splice(idx, 1)
-            oppPlayer.tegamoto.push(cardId)
-            movedIds.push(cardId)
+            const pool = targetPlayer.hand.map((_, i) => i)
+            const isAll = action.count === "all"
+            const picked: number[] = []
+            if (isAll) {
+                picked.push(...pool)
+            } else {
+                for (let i = 0; i < action.count && pool.length > 0; i++) {
+                    const k = Math.floor(Math.random() * pool.length)
+                    picked.push(pool.splice(k, 1)[0]!)
+                }
+            }
+            const movedIds: string[] = []
+            const revealedImmune: string[] = []
+            for (const idx of picked.sort((a, b) => b - a)) {
+                const cardId = targetPlayer.hand[idx]
+                if (cardId === undefined) continue
+                if (isOpp && handCardSelfImmune(state, tpid, cardId)) {
+                    revealedImmune.push(cardId)
+                    continue
+                }
+                targetPlayer.hand.splice(idx, 1)
+                targetPlayer.tegamoto.push(cardId)
+                movedIds.push(cardId)
+            }
+            if (revealedImmune.length > 0) {
+                emitEvent(state, { type: "reveal", pid: tpid, cardIds: revealedImmune })
+                log(state, `${sourceName}：${targetPlayer.name}の手札「${revealedImmune.map((id) => getCard(id).name).join("、")}」は効果を受けないため手札に残った。`)
+            }
+            if (movedIds.length === 0) {
+                if (revealedImmune.length === 0) log(state, `${sourceName}：${targetPlayer.name}の手札がなかった。`)
+                continue
+            }
+            if (isAll) emitEvent(state, { type: "reveal", pid: tpid, cardIds: [...movedIds] })
+            log(state, `${sourceName}：${targetPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${isAll ? "オープンして" : ""}${targetPlayer.name}の手元に置いた。`)
+            queueHandReduced(state, tpid, movedIds.length)
+            notifyHandPlacedToTegamotoByEffect(state, tpid, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
+            allMovedIds.push(...movedIds)
+            if (!isOpp) ownMovedIds.push(...movedIds)
         }
-        if (revealedImmune.length > 0) {
-            emitEvent(state, { type: "reveal", pid: opp, cardIds: revealedImmune })
-            log(state, `${sourceName}：${oppPlayer.name}の手札「${revealedImmune.map((id) => getCard(id).name).join("、")}」は効果を受けないため手札に残った。`)
-        }
-        recordMoved(state, movedIds)
-        if (movedIds.length === 0) {
-            if (revealedImmune.length === 0) log(state, `${sourceName}：相手の手札がなかった。`)
-            return
-        }
-        if (isAll) emitEvent(state, { type: "reveal", pid: opp, cardIds: [...movedIds] })
-        log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${isAll ? "オープンして" : ""}${oppPlayer.name}の手元に置いた。`)
-        queueHandReduced(state, opp, movedIds.length)
-        notifyHandPlacedToTegamotoByEffect(state, opp, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
+        recordMoved(state, action.side === "both" ? ownMovedIds : allMovedIds)
         return
     }
     const player = state.players[owner]

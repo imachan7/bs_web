@@ -178,7 +178,7 @@ type EffectDefBase =
           id: string
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
           flashEffect: boolean // 効果文の見出しに「フラッシュ」がある＝フラッシュ効果（true。「フラッシュ効果を使えない」で止まる）。見出しが無く「フラッシュタイミングで」とだけあるものは false で止まらない（BS53-X04 Q8430）。validate:text の flash-summon-effect-heading が見出しと突き合わせる
-          from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" | "handOrTrash" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）。"handOrTrash" は手札とトラッシュから通常コストで召喚できる（F1012-28・CB12-009）
+          from?: "hand" | "tegamoto" | "handOrTegamoto" | "handOrTegamotoFaceDown" | "handOrTrash" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamoto" は手札と表向きの手元から召喚できる（CB16-X04）。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）。"handOrTrash" は手札とトラッシュから通常コストで召喚できる（F1012-28・CB12-009）
           keyword?: Exclude<Keyword, "topGun"> // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）

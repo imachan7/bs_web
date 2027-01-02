@@ -626,6 +626,7 @@ export type PlayerRuleDef =
     | { type: "trashCardAsEx"; cardId: string; color: Color } // トラッシュにある cardId の1枚のシンボル1つを color のEXシンボルとして扱う（寿命 step。《継召》の除外候補になる。26RBS03-X04）
     | { type: "noBurstActivation"; byEvent?: BurstEvent; whileOwnAttackerMatches?: ResolvedTargetFilter } // このプレイヤーはバーストを発動できない（セットは残る。判定は burstActivationBlocked）。byEvent＝そのバースト条件（【自分のライフ減少後】等）のバーストだけ。whileOwnAttackerMatches＝記録を置いた側の、フィルタに合うスピリットがアタックしている間だけ（BS37-074 Q20582。発生源が場を離れても記録の寿命の間は効く）
     | { type: "attackBlockSelfCoreToVoidToll"; count?: number; kinds?: ("spirit" | "ultimate")[] } // プレイヤーと個体の両方を対象にし、効果を受けない個体はコアをボイドに置けず宣言不可（Q25451）
+    | { type: "attackOrBlockRequiresSelfCoreToll"; count?: number; to: "trash"; blockIfImmune?: true; forbidIfVanish?: true; kinds?: ("spirit" | "ultimate")[] } // C16B-17（CB16-075）：アタック／ブロック宣言時に自身のコアを指定先へ置く税（効果を受けない個体・消滅する個体は宣言不可：Q26358・Q26359）
     | { type: "treatSoulCorePaidToTrashForPid"; nameContains: string } // このターンの間、カード名に nameContains を含む自分のスピリットすべての効果の pay（moveSoulCore to:"trash"）を、実際にソウルコアを動かさずにトラッシュに置いたものとして発揮できる（後から場に出た個体にも効く。Q22713）
     | { type: "attackStepEndPrevented"; byEffectOf: "opponent"; attackerFilter?: ResolvedTargetFilter } // このターンの間、attackerFilter に合うスピリット/アルティメットがアタックしたとき、byEffectOf 側の効果によってアタックステップを終了できない（BS34-070-2）
     | { type: "cantUseAccelForPid"; fromHandOnly: boolean } // このプレイヤーは【アクセル】を使用できない（F15。BS40-064。fromHandOnly: true は手札からのみ）

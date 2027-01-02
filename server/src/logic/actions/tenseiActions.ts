@@ -3,12 +3,13 @@
 // - F55C-11 flipOwnFrontSpirit：条件一致する自分の転醒前スピリット1体を裏返す（pay のコストとしても使用可）
 import type { CardInstance, GameState, PlayerId, ResolvedTargetFilter } from "../../type"
 import type { ActionHandler, ActionRegistry } from "./types"
-import { instLevels, matchesTarget } from "../../../../shared/rules"
+import { bravesOf, instLevels, matchesTarget } from "../../../../shared/rules"
 import { isNexusFlipBlocked } from "../../../../shared/rules/rebirthBan"
-import { getCard, log } from "../GameState"
+import { getCard, log, suspend } from "../GameState"
 import { battleRoleOf, clearAttacker, clearBlockers } from "../battler"
 import { separateBravesLostCondition, separateBravesOfFlippedNexus, separateBravesOverLimit } from "../braveConditionGate"
 import { findFieldZone, flipCard, vanishNoteOf } from "../flip"
+import { lastSummonedOf } from "../record"
 import { destroySpirit } from "../removal"
 import { targetableSpirits } from "../targeting"
 import { pickTargets } from "../pickTargets"
@@ -121,9 +122,39 @@ const flipOwnFrontSpiritHandler: ActionHandler<"flipOwnFrontSpirit"> = (ctx, act
     flipCard(state, owner, target, { kind: "effect" })
 }
 
-const handlers: Pick<ActionRegistry, "flipBackToFront" | "flipOwnFrontSpirit"> = {
+const flipSummonedRebirthBraveHandler: ActionHandler<"flipSummonedRebirthBrave"> = (ctx, action) => {
+    const { state, owner } = ctx
+    if (state.winner) return
+    const summonedId = action.targetInstanceId ?? lastSummonedOf(state)[0]
+    if (summonedId === undefined) return
+    const player = state.players[owner]
+    const target = player.field.spirits.find((c) => c.instanceId === summonedId)
+        ?? player.field.spirits.flatMap((s) => bravesOf(player, s)).find((b) => b.instanceId === summonedId)
+    if (!target) return
+    const card = getCard(target.cardId)
+    if (card.type !== "brave" || card.face !== "front") return
+    if (isNexusFlipBlocked(state, owner, target)) return
+    if (state.interactiveTargets && action.confirmed !== true) {
+        suspend(state, {
+            pid: owner,
+            kind: "option",
+            prompt: `召喚した「${card.name}」をカウント条件を無視して転醒させますか？`,
+            candidates: [],
+            options: ["転醒させる"],
+            optional: true,
+            confirm: true,
+            action: { type: "flipSummonedRebirthBrave", confirmed: true, targetInstanceId: target.instanceId },
+            selfInstanceId: null,
+        })
+        return
+    }
+    flipCard(state, owner, target, { kind: "effect" })
+}
+
+const handlers: Pick<ActionRegistry, "flipBackToFront" | "flipOwnFrontSpirit" | "flipSummonedRebirthBrave"> = {
     flipBackToFront: flipBackToFrontHandler,
     flipOwnFrontSpirit: flipOwnFrontSpiritHandler,
+    flipSummonedRebirthBrave: flipSummonedRebirthBraveHandler,
 }
 
 export default handlers

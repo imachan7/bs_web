@@ -199,6 +199,17 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
             ? { payCost: true as const, effectPay: optCostOverride !== undefined ? { as: optCostOverride } : action.pay, ...(optCostOverride !== undefined ? { costOverride: optCostOverride } : {}), ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
             : {}
+        if (action.keepOwnSpiritsCoreFloor !== undefined) {
+            const floor = action.keepOwnSpiritsCoreFloor
+            const payCost = isEffectPayPaid(action.pay) && typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
+            const minCores = summonMinCores(state, pid, card)
+            const p = state.players[pid]
+            const avail = p.reserve + p.field.spirits.reduce((sum, s) => sum + Math.max(0, s.cores - floor), 0) + p.field.nexuses.reduce((sum, n) => sum + n.cores, 0) + p.field.ultimates.reduce((sum, u) => sum + Math.max(0, u.cores - floor), 0)
+            if (avail < payCost + minCores) {
+                log(state, `${sourceName}：自分のスピリット上のコアを${floor}個未満にできないため召喚できなかった。`)
+                return false
+            }
+        }
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),

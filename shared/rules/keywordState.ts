@@ -661,8 +661,8 @@ export function activeFlashSummonFromHand(
             zone === "tegamotoFaceDown"
                 ? from === "handOrTegamotoFaceDown"
                 : zone === "hand"
-                  ? from === "hand" || from === "handOrTrash" || from === "handOrTegamotoFaceDown"
-                  : from === "tegamoto"
+                  ? from === "hand" || from === "handOrTrash" || from === "handOrTegamoto" || from === "handOrTegamotoFaceDown"
+                  : from === "tegamoto" || from === "handOrTegamoto"
         if (!zoneOk) continue
         if (e.phaseTurn !== undefined) {
             if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue

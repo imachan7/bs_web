@@ -810,7 +810,9 @@ export type EffectDefTrigger =
               | { event: "opponentSpiritVanished" }
               | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
               | { event: "ownMagicUsed"; magicPick: CardPick } // C15B-11（CB15-068）：自分が指定条件のマジックカードを使用したとき
+              | { event: "ownNexusDeployed"; subject: ResolvedTargetFilter }
           optional: true
+          uniqueByName?: true // C16B-16（CB16-075・079）：同名カードは1回の出来事につき1枚まで
           oncePerTurn: true
           onceScope: "name"
       }
@@ -824,7 +826,9 @@ export type EffectDefTrigger =
               | { event: "opponentSpiritVanished" }
               | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
               | { event: "ownMagicUsed"; magicPick: CardPick } // C15B-11：自分が指定条件のマジックカードを使用したとき
+              | { event: "ownNexusDeployed"; subject: ResolvedTargetFilter }
           optional: true
+          uniqueByName?: true // C16B-16（CB16-075・079）：同名カードは1回の出来事につき1枚まで
           oncePerTurn?: never
           onceScope?: never
       }
@@ -913,6 +917,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
           cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
           optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
+          uniqueByName?: true // C16B-16（CB16-074）：同名カードは1回の出来事につき1枚まで
           oncePerTurn?: never
           onceScope?: never
       }
@@ -929,6 +934,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
+          uniqueByName?: true // C16B-16（CB16-074）：同名カードは1回の出来事につき1枚まで
           oncePerTurn?: never
           onceScope?: never
       }
@@ -946,6 +952,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
+          uniqueByName?: true
           oncePerTurn: true
           onceScope: "name"
       }
@@ -962,6 +969,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
+          uniqueByName?: true
           oncePerTurn: true
           onceScope: "name"
       }
