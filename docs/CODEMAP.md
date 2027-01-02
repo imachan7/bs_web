@@ -3672,6 +3672,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `collectSpiritLeaveKongenKaiki`（fn）：スピリット/アルティメットの破壊・消滅の列へ【根幻回帰】を並べる（removal.ts から呼ぶ）。
 - `collectBounceLeaveKongenKaiki`（fn）：手札・手元・デッキへの戻し／除外の列へ【根幻回帰】を並べる（bounce.ts から呼ぶ）
 
+## server/src/logic/kourinFromTrashOnDestroyed.ts
+
+- `offerKourinFromTrashOnDestroyed`（fn）：cardId＝トラッシュに置かれたカード、instanceId＝破壊された個体
+
 ## server/src/logic/leaveCause.ts
 
 - `leaveCauseOf`（fn）

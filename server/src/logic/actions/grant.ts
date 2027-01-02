@@ -845,7 +845,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             const candidates =
                 filter === SELF_REQUIRED
                     ? []
-                    : player.field.spirits.filter((s) =>
+                    : targetableSpirits(state, owner, (s) =>
                           canSwapWithFieldSpirit(state, owner, s, filter, { sourceCardId: entry.cardId, isChange: false, oldDest: "hand" }),
                       )
             if (candidates.length === 0) return

@@ -28,6 +28,7 @@ import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../magic/inUse"
 import { requestActivationConfirm } from "../targeting"
+import { takeFromTrash } from "../zones/trash"
 import { tryOfferHandUseNegate } from "../magic/negate"
 
 export interface ChangeUseMode {
@@ -436,7 +437,7 @@ export function runChangeUse(
     } else if (mode.from === "kourinOrigin") {
         // 既に煌臨元からデッキの下へ戻し済み（FCB06-22・Q13428）
     } else if (mode.from === "trash") {
-        if (mode.stayInTrash !== true) player.trashCards.splice(input.index, 1)
+        if (mode.stayInTrash !== true && takeFromTrash(state, pid, input.index, { effectOf: pid, sourceCardId: cardId }) === null) return
     } else {
         unknownCondition("runChangeUse.from", mode.from)
         return
