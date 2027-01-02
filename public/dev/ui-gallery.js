@@ -1999,6 +1999,34 @@ const SCENES = [
       c.notes.push("DOM同一性OK（＋/−10回・Lv操作・マジック・効果配置すべて再生成なし）")
     },
   },
+  // 通知が消えた後に残る「通知履歴」の札が、相手の情報の行（ライフ・手札の枚数など）に重ならない（2027-01-02 ユーザー指摘）
+  {
+    id: "noticePill", name: "21f 通知履歴の札：相手の手札の枚数に重ならない", turn: "opp",
+    board: () => ({
+      me: base({ field: { spirits: spirits(2), nexuses: [] } }),
+      opp: base({ reserve: 12, hand: ["BS04-111", "BS04-111", GRIP], deck: [GRIP, GRIP, GRIP, GRIP, GRIP, GRIP], field: { spirits: spirits(2), nexuses: [] } }),
+    }),
+    run: async (c) => {
+      const overlap = (sel) => {
+        const a = c.A.querySelector(sel)?.getBoundingClientRect()
+        if (!a || a.width === 0) throw new Error(`${sel} が出ていない`)
+        return [...c.A.querySelectorAll("#opp-info > span")].filter((s) => {
+          const b = s.getBoundingClientRect()
+          return b.width > 0 && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        }).map((s) => s.textContent.trim())
+      }
+      await clickSel(c.B, '#hand .card[data-card-id="BS04-111"]', 150)
+      await press(c.B, "メイン効果を使う", 150)
+      await pressOpt(c.B, "この支払いで確定", 150)
+      await waitSel(c.A, "#effect-notice-stack .notice-card")
+      const card = overlap("#effect-notice-stack .notice-card")
+      await press(c.B, "アタックステップへ", 500)
+      await waitSel(c.A, "#notice-history-btn")
+      const pill = overlap("#notice-history-btn")
+      c.notes.push(`重なり：通知=${card.join("・") || "なし"} / 札=${pill.join("・") || "なし"}`)
+      if (c.A.defaultView.innerWidth <= 768 && card.length + pill.length > 0) throw new Error(`通知・履歴の札が相手の情報に重なっている: ${[...card, ...pill].join("・")}`)
+    },
+  },
   // 通知のステップ同期検証（相手がメインでマジック3連発→即アタック。アタック後にメイン通知0件・履歴に3件残る）
   {
     id: "motionNoticeSync", name: "21e 揺れ計測：通知同期（相手マジック3連発→即アタック・履歴3件）", turn: "opp", motion: true,
@@ -5943,6 +5971,40 @@ const SCENES = [
       if (ir.left < hr.left - 1 || ir.right > hr.right + 1 || ir.top < hr.top - 1 || ir.bottom > hr.bottom + 1) {
         throw new Error(`ソウルコア絵が枠からはみ出した（host:${Math.round(hr.left)}..${Math.round(hr.right)}, img:${Math.round(ir.left)}..${Math.round(ir.right)}）`)
       }
+    },
+  },
+  // 相手の創界神ネクサス2柱から3個取る召喚：名前の下に −／＋ を並べ、どちらも枠の中で押せる大きさにする（2027-01-02 ユーザー指摘）
+  {
+    id: "summonPreludeGw", name: "34a 召喚前効果：相手の創界神ネクサスのコア3個（BS51-059・相手2柱）",
+    board: () => ({
+      me: base({ reserve: 6, hand: ["BS51-059", GRIP], field: { spirits: spirits(1), nexuses: [] } }),
+      opp: base({ field: { spirits: spirits(1), nexuses: [], grandwalkers: [{ cardId: "BS49-X09", cores: 3 }, { cardId: "BS50-X12", cores: 2 }] } }),
+    }),
+    run: async (c) => {
+      await play(c, "BS51-059", "召喚")
+      await waitSel(c.A, "#choice-options .pay-sheet .pay-prelude-gw")
+      const sheet = c.A.querySelector("#choice-options .pay-sheet")
+      const check = () => {
+        const sr = sheet.getBoundingClientRect()
+        const btns = [...c.A.querySelectorAll('#choice-options [data-ps^="prelude-core"]')]
+        if (btns.length !== 4) throw new Error(`−／＋ が4つでない: ${btns.length}`)
+        for (const b of btns) {
+          const r = b.getBoundingClientRect()
+          if (r.width < 30 || r.left < sr.left || r.right > sr.right) throw new Error(`−／＋ が細い・はみ出している（幅${Math.round(r.width)}・左${Math.round(r.left)}・右${Math.round(r.right)}／枠${Math.round(sr.left)}〜${Math.round(sr.right)}）`)
+        }
+      }
+      check()
+      const needNow = () => Number(c.A.querySelector("#choice-options .pay-stage-title").textContent.split("／")[1])
+      const before = needNow()
+      const plus = (i) => c.A.querySelectorAll('#choice-options [data-ps="prelude-core+"]')[i]
+      plus(0).click(); await sleep(150)
+      plus(1).click(); await sleep(150)
+      const values = [...c.A.querySelectorAll("#choice-options .pay-prelude-gw .stepper-value")].map((e) => e.textContent)
+      if (values.join() !== "1／3,1／2") throw new Error(`個数が想定と違う: ${values.join()}`)
+      plus(1).click(); await sleep(150)
+      const after = needNow()
+      if (after !== before - 3) throw new Error(`3個選ぶとコスト8→5で支払いが3減るはず: ${before}→${after}`)
+      c.notes.push(`創界神ごとの個数 ${values.join("・")} OK／支払い ${before}→${after}`)
     },
   },
   {

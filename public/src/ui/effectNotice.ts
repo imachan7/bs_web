@@ -247,17 +247,24 @@ function renderStack(): void {
     const host = ensureStackHost()
     if (!host) return
     host.innerHTML = ""
+    document.getElementById("notice-history-btn")?.remove()
 
-    if (visibleStack.length === 0) {
+    // スマホは「≡」と対になる中央の帯の反対の端に置く。左上の札は相手の手札の枚数に重なって読めなかった（2027-01-02 ユーザー指摘）。
+    // 帯の案内が左右にずれないよう、通知が出ている間も置いたままにする
+    const band = window.matchMedia("(max-width: 768px)").matches ? document.getElementById("center-info-area") : null
+    if (visibleStack.length === 0 || band) {
         if (noticeHistory.length > 0) {
             const btn = document.createElement("button")
             btn.type = "button"
             btn.id = "notice-history-btn"
             btn.className = "notice-history-pill"
-            btn.textContent = tr`通知履歴 (${noticeHistory.length})`
+            btn.textContent = band ? tr`履歴 ${noticeHistory.length}` : tr`通知履歴 (${noticeHistory.length})`
+            btn.setAttribute("aria-label", tr`通知履歴 (${noticeHistory.length})`)
             btn.addEventListener("click", toggleHistory)
-            host.appendChild(btn)
+            ;(band ?? host).appendChild(btn)
         }
+    }
+    if (visibleStack.length === 0) {
         updateSourceHighlight(lastView)
         return
     }

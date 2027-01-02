@@ -1345,17 +1345,24 @@ export function renderPayStageSheet(v: GameView, pay: PayingState, host: HTMLEle
                         const maxForInst = spec.takeableById?.[cid] ?? 0
                         const cur = allocs.find((a) => a.instanceId === cid)?.count ?? 0
                         const minus = btn("−", "prelude-core-", { id: cid, disabled: cur <= 0 })
-                        const plus = btn("+", "prelude-core+", { id: cid, disabled: cur >= maxForInst || total >= req })
+                        const plus = btn("＋", "prelude-core+", { id: cid, disabled: cur >= maxForInst || total >= req })
                         minus.dataset.effectId = spec.effectId
                         plus.dataset.effectId = spec.effectId
                         if (spec.sourceInstanceId !== null) {
                             minus.dataset.sourceId = spec.sourceInstanceId
                             plus.dataset.sourceId = spec.sourceInstanceId
                         }
-                        const item = div("pay-mill-row")
-                        item.append(div("pay-mill-label", `${name} ${cur}/${maxForInst}`), minus, plus)
+                        // 名前の下に −／＋ を並べる。名前と横に並べると、長い名前や2柱以上で＋が枠の外へ押し出された（2027-01-02 ユーザー指摘）
+                        const stepper = div("stepper-row")
+                        const value = document.createElement("span")
+                        value.className = "stepper-value"
+                        value.textContent = `${cur}／${maxForInst}`
+                        stepper.append(minus, value, plus)
+                        const item = div("pay-prelude-gw")
+                        item.append(div("pay-prelude-gw-name", name), stepper)
                         row.append(item)
                     }
+                    row.className = "pay-prelude-gws"
                     box.append(row)
                     if (total > 0 && total < req) {
                         box.append(div("pay-warn", tr`あと${req - total}個選んでください（使わない場合は0個に戻す）`))
