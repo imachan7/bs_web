@@ -1,4 +1,5 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
+import { checkBattleLeftovers, noteBattleAtEntry } from "./battleLeftovers"
 import { finishAttackDeclaration } from "./attackDeclaration"
 import { doCombineBrave, doDetachBrave, doExchangeBrave, doSwapImajinSlot } from "./braveOperations"
 import { declareFlashUse, endAwakenUse, runWithFlashTaxPaid } from "./flashUseTax"
@@ -112,6 +113,7 @@ import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { addGrandwalkerCores } from "./grandwalker/oracle"
 import { exhaustNexus } from "./state/exhaust"
+import { finishInterruptedBattle } from "./battleFinish"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -129,6 +131,7 @@ function settleDirectedAttack(state: GameState): void {
 // 1回の操作で効果を解決し終えた後の後始末（バトルの終了・掃除・召喚時効果を閉じる・破壊後バーストの確認）。
 // 宣言したバーストを適用した後にも、もう一度通す
 function settleAfterResolution(state: GameState): void {
+    const hadBattle = state.battle !== null
     settleDirectedAttack(state)
     // バトルがどの経路（解決・ライフ受け・endBattle 効果）で終了しても、
     // サイレントウォールの遅延効果（アタックステップ終了）を一元的に処理する
@@ -181,6 +184,9 @@ function settleAfterResolution(state: GameState): void {
     if (!state.pendingChoice && state.resumeStack.length === 0) forceEndTurnIfFlagged(state)
     // バーストの確認が済んでいれば、指定アタックのブロックを確定する
     settleDirectedAttack(state)
+    // この後始末の途中でバトルが終わったら、「バトルが終わった後」の処理（アタックステップの終了・続けてアタック）を含めて最初から通し直す。
+    // 冒頭の1回だけだと、アタッカーが場を離れて終わったときに抜けた（2027-01-02 ユーザー報告。ラグナ・セイヴァー、サイレントウォール）
+    if (hadBattle && !state.battle) settleAfterResolution(state)
 }
 
 export function handleAction(
@@ -203,6 +209,7 @@ export function handleAction(
     // 代価を払ったフラッシュ効果が解決まで進まずに終わると印が残る。前の操作の印で次の代価を免れさせない
     if (!state.pendingChoice) delete state.flashTaxSettled
     noteHandleActionEntry(state)
+    noteBattleAtEntry(state)
     const result = dispatchAction(state, pid, action)
     settleAfterResolution(state)
     // 宣言したバーストは、以降に解決する効果が無くなったここで適用する（BURST.md §1.4）。
@@ -227,6 +234,7 @@ export function handleAction(
     // 最後の網：ライフを減らした経路が勝敗の確定（settleLifeZero）を呼び忘れていても、ここで負けにする
     settleAllLifeZero(state)
     checkNoMutationAfterSuspend(state)
+    checkBattleLeftovers(state, action.type)
     clampNegativeCores(state, action.type)
     return result
 }
@@ -239,7 +247,7 @@ export function handleAction(
 // アタック宣言後のフラッシュ①が閉じるまでは終わらせない（2026-11-16 ユーザー確認。公式Q22290。TIMING_CHART §1.8）。
 function endBattleIfAttackerLeftField(state: GameState): void {
     const battle = state.battle
-    if (!battle || state.winner || state.pendingChoice) return
+    if (!battle || state.winner || state.pendingChoice || state.resumeStack.length > 0) return
     if (battle.blockerInstanceId) return
     if (battle.flashOneClosed !== true) return
     // 「場にいるか」は両者のフィールドで判定する（盤面を手で組んだテストはアタッカーを相手側に置くことがある）
@@ -263,12 +271,8 @@ function endBattleIfAttackerLeftField(state: GameState): void {
     if (attackerAlive || aliveCoIds.length > 0) return
 
     log(state, "アタックしていたスピリットが場を離れたため、バトルは終了した。")
-    // ＞７：バトル終了時。ブロック前なので発揮されうるのはアタッカーの【光芒】だけ（2026-08-23 ユーザー確認）。
-    // 場を離れた個体の cardId・コア数は控えておいた実体参照から読む
-    resolveKoboOnBattleEnd(state, attackerPid, state.battleAttackerRef)
-    for (const ref of state.battleCoAttackerRefs ?? []) resolveKoboOnBattleEnd(state, attackerPid, ref)
-    clearBattle(state)
     state.isFlashTiming = false
+    finishInterruptedBattle(state)
 }
 
 // 保留していた復活の確認を1件だけ pendingChoice として立てる。確認までに場から居なくなった対象は捨てる
@@ -465,6 +469,8 @@ export function passFlashPriority(state: GameState, pid: PlayerId): void {
 function forceEndTurnIfFlagged(state: GameState): void {
     if (!state.endAttackStepAfterBattle || state.winner) return
     if (state.battle) return
+    // 選んでいる途中の効果があれば、解決しきってから（選び終えた後の後始末がここをもう一度通る）
+    if (state.pendingChoice || state.resumeStack.length > 0) return
     // 宣言したバーストの適用が先（適用の後で、後始末がここをもう一度通る）
     if ((state.declaredBursts?.length ?? 0) > 0) return
     state.endAttackStepAfterBattle = false

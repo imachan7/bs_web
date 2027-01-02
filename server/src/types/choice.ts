@@ -1236,6 +1236,13 @@ export type ResumeFrame =
           kind: "battleResolveStart"
       }
     | {
+          // 最後まで進まなかったバトルの終わり方の続き（battleFinish.ts）
+          kind: "battleFinish"
+          step: "participants" | "reserved" | "marked" | "kobo" | "clear"
+          attackerPid: PlayerId
+          participants: { pid: PlayerId; id: string; role: "attacker" | "blocker"; opponentId?: string }[] // まだ『バトル終了時』を見ていない参加者
+      }
+    | {
           // ライフで受けたバトルの、ライフが減ったあと 〜 ＞７のバトル終了宣言の続き。
           // ライフ減少後バースト（＞５ ２Ｌ）はバトル中に解決するので、その確認で中断してもバトルを終わらせない。
           // 終わらせると「このバトルが終了したとき」を指定する効果（絶甲氷盾）が空振りする（2026-09-28 発覚）

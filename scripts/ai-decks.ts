@@ -4,6 +4,7 @@
 // 使い方: tsx scripts/ai-decks.ts <レシピのキー…> [--sets=BS52,BS53] [--n=局数（1組あたり。既定2）] [--seed=数] [--only=再現したい1局の名前] [--part=1/4（4つに分けた1つ目）]
 //   --sets には弾の番号（BS52）か、ハイフンの無い配布カードの頭の文字（P・EX・GX・PX・X）を書く
 //   --sets を付けると、その弾のカードだけで組んだデッキ（3枚ずつ13種＋1枚）を、全部のカードが1度は入るまで作って総当たりする
+import { takeBattleLeftovers } from "../server/src/logic/battleLeftovers"
 import { createGame } from "../server/src/logic/GameState"
 import { runTurnStart } from "../server/src/logic/PhaseManager"
 import { pumpAiSync } from "../server/src/ai/runner"
@@ -90,6 +91,7 @@ for (let a = 0; a < decks.length; a++) {
                     }
                     total += acted
                 }
+                for (const p of new Set(takeBattleLeftovers())) report(`${label}：${p}`)
                 if (total >= MAX_ACTIONS) report(`${label}：${MAX_ACTIONS}手で決着しない（ターン${s.turn}・${s.phase}・選択待ち ${s.pendingChoice?.prompt ?? "なし"}）\n    ${s.log.slice(-12).map((l) => (typeof l === "string" ? l : JSON.stringify(l))).join("\n    ")}\n    最後の手:\n    ${moves.slice(-8).join("\n    ")}`)
                 played++
                 turns += s.turn

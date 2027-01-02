@@ -2483,6 +2483,20 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `reserveBlockerDestroyByEntries`（fn）：発生源が場にいる（effectSources）ことの判定はここで済ませる。予約の後は発生源の有無を見ない
 
+## server/src/logic/battleFinish.ts
+
+- `BattleFinishFrame`（型）
+- `finishInterruptedBattle`（fn）
+- `resumeBattleFinish`（fn）：中断していた終わり方の続き（drainResumeStack からも呼ぶ）
+- `isBattleFrame`（fn）
+- `resumeBattleFrame`（fn）
+
+## server/src/logic/battleLeftovers.ts
+
+- `noteBattleAtEntry`（fn）：handleAction の入口から呼ぶ
+- `checkBattleLeftovers`（fn）：handleAction の出口から呼ぶ。この操作でバトルが終わり、解決待ちも無いのに残っているものを記録する
+- `takeBattleLeftovers`（fn）：検査結果の取り出し（smoke のハーネスと CPU 対戦が集計に使う）
+
 ## server/src/logic/battleOutcomeTriggers.ts
 
 - `BattleWinner`（型）
@@ -2501,6 +2515,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `applyAttackLifeDamageInternalHandler`（const）：アタックによるライフ減少の[ソウルコア]選択からの再開専用（Q990・Q22728）
 - `applyAttackLifeDamageGuardInternalHandler`（const）：アタックによるライフ減少のデッキ破棄置換（BS35-X04 等）の選択待ちからの再開専用
 - `resumeLifeDamageResolution`（fn）：中断されていたライフ受けの続き（drainResumeStack から呼ぶ）
+- `fireBattleEndFor`（fn）：バトル参加者のバトル終了時。ブロックの有無・ブロッカーが離れたかを問わず通す（アタックした時点でバトル。2026-11-27 ユーザー確認。TIMING_CHART §1.9）
+- `destroyMarkedAtBattleEnd`（fn）：印（destroyAtBattleEnd）を付けられたスピリットと合体中のブレイヴの、バトル終了時の破壊。
 - `resolveDirectedBlock`（fn）：指定アタック（canDirectAttack）で指定された相手スピリットを、正規のブロック宣言として
 - `resolveBattle`（fn）：ブロック成立後のバトル解決：BP比較で敗者を破壊（同値は相打ち）
 - `resumeBattleCompare`（fn）：「バトル解決時」誘発が中断したあとの続き（drainResumeStack から呼ぶ）。誘発で2体のどちらかが場を離れていたら BP を比べない

@@ -93,7 +93,6 @@ import { applyResshinsokuAllocation, applyResshinsokuDestination, continueBlockD
 import { answerFlashTax, chargeEffectFlashUse } from "./flashUseTax"
 import { doActivateAbility, revertActivatedUse } from "./activateAbility"
 import { finishActivateSetBurst } from "./flashBurstAction"
-import { resumeBattleCompare, resumeBattleResolution, resumeLifeDamageResolution } from "./battleResolve"
 import { claimGameKeyword, releaseGameKeyword } from "./oncePerGameKeyword"
 import { burstSummonedEffectsStopped } from "./burstSummonedStop"
 import { newRecordScope, recordTargets } from "./record"
@@ -106,6 +105,7 @@ import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./co
 import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
+import { isBattleFrame, resumeBattleFrame } from "./battleFinish"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）
@@ -1956,17 +1956,8 @@ function drainResumeStack(state: GameState, pid: PlayerId): string | null {
             flushBounces(state, frame.order, frame.declined)
             continue
         }
-        if (frame.kind === "battleResolve") {
-            // 中断していたバトル解決（＞６破壊処理〜＞７バトル終了）を続きのステップから再開する
-            resumeBattleResolution(state, frame)
-            continue
-        }
-        if (frame.kind === "battleResolveStart") {
-            resumeBattleCompare(state)
-            continue
-        }
-        if (frame.kind === "lifeDamageResolve") {
-            resumeLifeDamageResolution(state, frame)
+        if (isBattleFrame(frame)) {
+            resumeBattleFrame(state, frame)
             continue
         }
         if (frame.kind === "triggerBatch") {
