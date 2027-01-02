@@ -19,6 +19,7 @@ import { emitReservedNotice } from "./effectNotice"
 import { applyDeclaredBursts, fireOpponentAttackStepStartBurst } from "./keywords/burst"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { activeConstraints, countEffectCounter, detachBravesOnLeave, drawStepBonusFor, fireStepTriggers, fireRefreshedSideEvents, refreshLevelAsOverrides, refreshSpirit, resolveAction, returnSpiritToDeckBottom } from "./EffectModules"
+import { returnSpiritToHand } from "./bounce"
 import { runCoreStepGainOrReplace, tryRepeatCoreStep } from "./coreStepControl"
 import { runPendingAttackOwnSide } from "./attackOwnSide"
 
@@ -1167,6 +1168,7 @@ export function endTurn(state: GameState, from: EndTurnStage = "start"): void {
         for (const pid of ["p1", "p2"] as const) {
             for (const inst of battlers(state.players[pid])) {
                 if (inst.returnToDeckBottomAtEndStep) returnSpiritToDeckBottom(state, pid, inst)
+                else if (inst.faceDownCardId !== undefined && inst.faceDownReturnAtEachEndStep) returnSpiritToHand(state, pid, inst)
             }
         }
 

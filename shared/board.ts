@@ -109,6 +109,8 @@ export interface Board {
     coreGainCountByEffect?: Record<string, number> // coreGainCap(perEffect) の効果ごと累計（同上）
     grandwalkerCoreGainThisTurn?: Record<string, number> // grandwalkerCoreGainCap の創界神ネクサスごと累計（同上）
     spiritVanishedThisTurn?: Partial<Record<PlayerId, true>> // symbolWhenSummoning.opponentSpiritVanishedThisTurn をクライアントの軽減計算も読む
+    handSwapKeywordUsedThisTurn?: Partial<Record<PlayerId, Partial<Record<Keyword, number>>>> // 【換装】等のプレイヤー別キーワード入れ替え使用回数（Q1220。handSwapCheck が読む）
+    handSwapKeywordLimitThisTurn?: Partial<Record<PlayerId, Partial<Record<Keyword, number>>>> // 同上のこのターンの上限（既定1回。SD52-001-2 等）
     handUseDenials?: Record<string, string> // 手札・手元の使い方ごとの、コア支払い以外の使用不可理由（viewFor が本人にだけ載せる）
     effectHandBans?: { ownerPid: PlayerId; targetPid: PlayerId; rootEffectId: string; sourceType: CardType }[] // 解決中の効果が終わるまで相手の手札使用を禁じる記録（CB05-056-e2 Q23760）
     burstEffectSuppressions?: BurstEffectSuppression[] // バースト発動後まで相手の指定種別・コスト以下の効果発揮を止める記録（F5558-3。SD56-CP01 Q24290・Q24291）

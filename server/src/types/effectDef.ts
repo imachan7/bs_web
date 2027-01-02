@@ -416,11 +416,14 @@ type EffectDefBase =
       }
     | {
           id: string
-          kind: "handSwapWithField" // 手札のこのカードを、自分の場の条件に合うスピリット1体と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。BS35-XX02）
+          kind: "handSwapWithField" // 手札のこのカードを、自分の場の条件に合うスピリット1体と非召喚で同じ状態のまま入れ替える（元のスピリットは手札に戻る。BS35-XX02／C16A-15【換装】フラッシュ型）
+          keyword?: Keyword // ラベル（【換装】"kansou" 等。C16A-15）
           levels: null
           timing: "flash"
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           targetFilter: ResolvedTargetFilter
+          turnLimit?: { scope: "playerByKeyword"; keyword: Keyword } | "none" // プレイヤーごとのターン回数制限（Q1220。C16A-15）
+          cost?: { voidOneToTarget: true } // 「ボイドからコア1個を対象のスピリットに置くことで」（C16A-15・CB16-032・034）
       }
     | {
           id: string

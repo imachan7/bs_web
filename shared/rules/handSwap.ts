@@ -91,7 +91,8 @@ export function canSwapWithFieldSpirit(
     opts: { sourceCardId: string; isChange: boolean; oldDest: "hand" | "trash" },
 ): boolean {
     if (isWaiting(target)) return false
-    if (target.bunshinOf !== undefined || target.faceDownCardId !== undefined) return false
+    if (target.bunshinOf !== undefined) return false
+    if (target.faceDownCardId !== undefined && target.faceDownReturnRules !== true) return false
     if (target.asSpiritThisTurn !== undefined) return false
     const allowedAsBrave = opts.isChange && allowsChangeSwapAsBrave(board, pid, target, opts.sourceCardId)
     if (instKind(target) !== "spirit" && !allowedAsBrave) return false
@@ -184,6 +185,12 @@ export function handSwapCheck(
     }
     const flashErr = checkHandFlashTimingError(board, pid, cardData.type, true)
     if (flashErr) return flashErr
+    if (effect.turnLimit !== undefined && effect.turnLimit !== "none") {
+        const kw = effect.turnLimit.keyword
+        const limit = board.handSwapKeywordLimitThisTurn?.[pid]?.[kw] ?? 1
+        const used = board.handSwapKeywordUsedThisTurn?.[pid]?.[kw] ?? 0
+        if (used >= limit) return "このターンはこれ以上使用できません"
+    }
 
     const candidates = player.field.spirits.filter((s) =>
         canSwapWithFieldSpirit(board, pid, s, effect.targetFilter, { sourceCardId: cardId, isChange: false, oldDest: "hand" }),

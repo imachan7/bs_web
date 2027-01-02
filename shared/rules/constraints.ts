@@ -168,7 +168,10 @@ export function activeConstraintsWithSource(
             return countSpiritsWeighted(board, pid, pid, (s) => instHasCost(s, cost), "spirit") >= count
         })
     // constraintGrant：持ち主フィールドの発生源から、ownAll/ownAllNexuses/filter/phaseTurn条件に合致する制約を合成する
-    const granted: ConstraintWithSource[] = inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" }, sourceInstanceId: inst.instanceId }] : []
+    const granted: ConstraintWithSource[] = [
+        ...(inst.asSpiritCantCombine === true ? [{ constraint: { type: "cantCombine" as const }, sourceInstanceId: inst.instanceId }] : []),
+        ...(inst.faceDownCardId !== undefined && inst.faceDownCantCombine === true ? [{ constraint: { type: "cantCombine" as const }, sourceInstanceId: inst.instanceId }] : []),
+    ]
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isGrandwalker = board.players[pid].field.grandwalkers.includes(inst)
     const isCreationStone = board.players[pid].field.creationStones.includes(inst)

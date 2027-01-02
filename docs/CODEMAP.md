@@ -3441,6 +3441,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handSwapKeywordUsed`（fn）
 - `handSwapKeywordRemaining`（fn）
 - `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
+- `runKansouHandSwapWithField`（fn）
 - `resolveHandSwapOnEvent`（fn）
 - `resolveHandSwapOnEventHandler`（const）
 - `resolveKansouBeforeReturnHandler`（const）

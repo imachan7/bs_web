@@ -350,6 +350,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const need = Number(oppTrashMatch[1])
                 while (s.players.p2.trashCards.length < need) s.players.p2.trashCards.push(foe.cardId)
             }
+            // action 内の ownTrashCards.nameIncludes（CB16-040_B-e2 等）は、div 割り算でも1以上になるよう該当カードを2枚トラッシュに置く
+            const ownTrashNames = entryActJson.match(/"ownTrashCards":\{"nameIncludes":\[([^\]]+)\]/)
+            if (ownTrashNames) {
+                const firstName = ownTrashNames[1]?.match(/"([^"]+)"/)?.[1]
+                const cand = firstName ? CARDS.find((c) => c.name.includes(firstName)) : undefined
+                if (cand) s.players.p1.trashCards.push(cand.cardId, cand.cardId)
+            }
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
             // ネクサスが発生源で自分のスピリット/アルティメットを回復する効果（BS34-063-1）は、

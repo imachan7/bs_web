@@ -25,6 +25,7 @@ import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { effectPayLabel, isFreeSummonByNameUsed, resolveHandFreeSummon } from "./handFreeSummon"
 import { getCard, log, opponentOf, pushSameEffectContinuation, suspend } from "./GameState"
 import { moveKourinOriginsTo } from "./keywords/kourin"
+import { runKansouHandSwapWithField } from "./keywords/kansou"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { clearCardSwapTimedEffects } from "./state/timedCardSwap"
 import { requestChoice } from "./targeting"
@@ -48,7 +49,7 @@ export function swapCardWithFieldSpirit(
 ): { oldCardId: string } {
     const player = state.players[pid]
     const oldCardId = target.cardId
-    const oldZoneCardId = zoneCardId(target)
+    const oldZoneCardId = target.faceDownCardId ?? zoneCardId(target)
     // FCB08-19（CB08-072-2）：ネクサスを【チェンジ】の入れ替え対象にしたときはネクサス領域からスピリット領域へ移す（コア・ソウルコアは個体ごと引き継ぐ）
     const nexusIdx = player.field.nexuses.findIndex((n) => n.instanceId === target.instanceId)
     if (nexusIdx !== -1) {
@@ -65,6 +66,10 @@ export function swapCardWithFieldSpirit(
     } else if (oldDest !== "stayForCombine") {
         unknownCondition("swapCardWithFieldSpirit.oldDest", oldDest)
     }
+    delete target.faceDownCardId
+    delete target.faceDownReturnRules
+    delete target.faceDownCantCombine
+    delete target.faceDownReturnAtEachEndStep
     target.cardId = incomingCardId
 
     if (posture === "refreshed") {
@@ -133,7 +138,7 @@ function swappedInOnSummonItems(state: GameState, pid: PlayerId, target: CardIns
     const level = currentLevel(target).level
     const items: CollectedTrigger[] = []
     for (const effect of getCard(target.cardId).effects) {
-        if (effect.kind !== "triggered" || effect.trigger !== "onSummon") continue
+        if (effect.kind !== "triggered" || (effect.trigger !== "onSummon" && effect.trigger !== "onAttack")) continue
         if (!effect.alsoOnSwapFrom?.includes(fromZone)) continue
         if (!entryActive(state, pid, target, effect, level)) continue
         noteCoverage(effect, "triggered")
@@ -175,6 +180,10 @@ function applyHandSwap(
     effect: HandSwapEffect,
     target: CardInstance,
 ): void {
+    if (effect.keyword === "kansou" || effect.cost !== undefined || effect.turnLimit !== undefined) {
+        runKansouHandSwapWithField(state, pid, handIndex, effect, target)
+        return
+    }
     const player = state.players[pid]
     const handCardId = player.hand[handIndex]
     if (handCardId === undefined) return

@@ -127,7 +127,8 @@ export type EffectDefTrigger =
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
           fromHandOnly?: true // trigger:"onDeploy" 限定。手札から配置されたときのみ
           burstSummonOnly?: true // バースト効果の解決中の召喚のみ（バーストで自身を召喚した場合を含む）
-          alsoOnSwapFrom?: ("hand" | "trash")[] // trigger:"onSummon" 限定。このスピリットが指定の置き場（手札/トラッシュ）から入れ替わって場に出たときにも、同じ効果を派生効果として発揮する（F1012-10・CB10-025・CB10-031）。召喚ではないので召喚反応・召喚制限・召喚時封じには掛からない
+          alsoOnSwapFrom?: ("hand" | "trash")[] // trigger:"onSummon" または "onAttack" 限定。このスピリットが指定の置き場（手札/トラッシュ）から入れ替わって場に出たときにも、同じ効果を派生効果として発揮する（F1012-10・CB10-025・CB10-031／C16A-15・CB16-034）。召喚ではないので召喚反応・召喚制限・召喚時封じには掛からない
+          alsoOnKansouSwapOut?: true // trigger:"onSummon" 限定。C16A-15（CB16-031・Q14602・Q14604・Q14605）：【換装】の入れ替え対象にこのスピリットを指定したとき、手札に戻る前に『このスピリットの召喚時』効果として任意で割り込み発揮できる（召喚時バースト反応あり・召喚時封じで止まる）
           turn?: "own" | "opponent" // 発生源の持ち主基準
           condition?:
               | { opponentNexusColorsAtLeast: number } // 色数は重複除く

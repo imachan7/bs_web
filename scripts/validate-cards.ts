@@ -3126,8 +3126,13 @@ export function validateCards(cards: CardData[]): ValidationIssue[] {
             }
             if (e.kind === "triggered" && (e as Record<string, unknown>)["alsoOnSwapFrom"] !== undefined) {
                 const zones = (e as Record<string, unknown>)["alsoOnSwapFrom"]
-                if (e.trigger !== "onSummon" || !Array.isArray(zones) || zones.length === 0) {
-                    add(id, `alsoOnSwapFrom は trigger:"onSummon" に空でない配列でのみ書ける: ${String(e.id)}`)
+                if ((e.trigger !== "onSummon" && e.trigger !== "onAttack") || !Array.isArray(zones) || zones.length === 0) {
+                    add(id, `alsoOnSwapFrom は trigger:"onSummon" または "onAttack" に空でない配列でのみ書ける: ${String(e.id)}`)
+                }
+            }
+            if (e.kind === "triggered" && (e as Record<string, unknown>)["alsoOnKansouSwapOut"] !== undefined) {
+                if (e.trigger !== "onSummon") {
+                    add(id, `alsoOnKansouSwapOut は trigger:"onSummon" でのみ書ける: ${String(e.id)}`)
                 }
             }
             // 『』カテゴリと trigger の一致（SEMANTICS_AUDIT.md §3.17）
