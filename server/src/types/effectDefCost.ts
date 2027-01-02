@@ -35,6 +35,16 @@ export type EffectDefCost =
           count: number
           uniqueByName: boolean // true＝〔重複不可〕（同名カードが複数あっても1枚分だけ）
       }
+    | {
+          id: string
+          kind: "reductionFill" // C13A-14（CB13-042）：場の発生源が、指定条件のカードを手札等から召喚/配置/使用するとき、軽減シンボルすべてを満たしたものとして扱う
+          scope: "full"
+          levels: number[] | null
+          from: "hand" | "any"
+          phaseTurn: { phase: Phase | "any"; turn: "own" | "opponent" | "both" }
+          on: ("summon" | "deploy" | "magic")[]
+          pick: CardPick
+      }
     | ({
           id: string
           kind: "symbolWhenSummoning" // 自分が team／minCost に合うスピリットカードを召喚する時、このカードに color のシンボルを count 個（省略時1）追加する（shared/cost.ts の軽減計算で足す）

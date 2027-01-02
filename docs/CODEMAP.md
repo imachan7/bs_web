@@ -291,6 +291,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `attackStepSkippedFor`（fn）：F31-2：pid のこのターンのアタックステップを行えないか（playerRule skipAttackStepNextTurn）。
 - `attackStepUnavailable`（fn）：pid がいまのターンのアタックステップを行えないか（「お互い、アタックステップは行えず」と、上の「次のターンのアタックステップを行えない」）
 - `attackStepEndBlockedByEffect`（fn）：S4：actorPid の効果によるアタックステップ終了が止められているか（継続の globalConstraint と期間つき playerRule の両方を1か所で判定。Q75…
+- `battleEndBlockedByEffect`（fn）：C13A-9（CB13-032 Lv2-3）：actorPid の効果によるバトル終了が止められているか
 
 ## shared/rules/battleSides.ts
 
@@ -1225,6 +1226,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## shared/rules/rebirthBan.ts
 
 - `isNexusFlipBlocked`（fn）
+
+## shared/rules/reductionFill.ts
+
+- `reductionFillTotal`（fn）：F52B-20（BS52-X08 Lv2【神域】）＋ F54B-10（BS54-021・BS55-011 自己軽減充足）：指定条件のカードを召喚/配置/使用するとき、色・種別を問わ…
+- `reductionFillColorUnits`（fn）：F54A-12（BS54-TX01）：指定条件（OR配列）のカードの召喚/配置/使用時に、指定色の軽減シンボルだけを count 個満たす柔軟単位を返す
+- `hasFieldFullReduction`（fn）：C13A-14（CB13-042）：場の発生源が、指定条件のカードを手札等から召喚/配置/使用するとき、軽減シンボルすべてを満たしたものとして扱うか
 
 ## shared/rules/regulation.ts
 

@@ -41,3 +41,14 @@ export function attackStepEndBlockedByEffect(board: Board, actorPid: PlayerId): 
         return true
     })
 }
+
+// C13A-9（CB13-032 Lv2-3）：actorPid の効果によるバトル終了が止められているか
+export function battleEndBlockedByEffect(board: Board, actorPid: PlayerId): boolean {
+    return hasGlobalConstraint(board, "cantEndBattleByEffect", (effect, p) => {
+        if (effect.constraint.type !== "cantEndBattleByEffect") return false
+        if (effect.phase !== undefined && board.phase !== effect.phase) return false
+        if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === p)) return false
+        if (effect.constraint.side === "opponent" && p === actorPid) return false
+        return true
+    })
+}

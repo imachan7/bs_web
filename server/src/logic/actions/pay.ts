@@ -16,6 +16,7 @@ import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave
 import { actionIsOnlyBurstStop, burstStopEffectsBlocked } from "../../../../shared/rules/burstStop"
 import { burstActivationBlockedFor, burstCardIgnoresEffects, markSummonEffectResolved } from "../keywords/burst"
 import { costExhaustLocked, nexusRuleZone, soulCoreFromTrashBlocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
+import { battleEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { bounceDenial } from "../bounceGate"
 import { fieldCandidates } from "../../../../shared/rules/targetFilter"
 import type { EffectAttempt } from "../../../../shared/rules/resistance"
@@ -212,8 +213,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
     discardAndFireSummonAsSkill: () => true,
     // 「次の【煌革命】までの間、相手はリフレッシュステップとアタックステップを入れ替えて行う」（BS42-X05-3）
     swapOpponentSteps: () => true,
-    // バトルをただちに終了させる：バトル中のときだけ成立する（BSC22-094-1）
-    endBattle: (state) => state.battle !== null,
+    // バトルをただちに終了させる：バトル中で効果によるバトル終了が止められていないときだけ成立する（BSC22-094-1・CB13-032）
+    endBattle: (state, owner) => state.battle !== null && !battleEndBlockedByEffect(state, owner),
     // peekOpponentHand：相手の手札が1枚以上あるか
     peekOpponentHand: (state, owner) => state.players[opponentOf(owner)].hand.length >= 1,
     // godatsu：【強奪】相手の手札が1枚以上あるか
