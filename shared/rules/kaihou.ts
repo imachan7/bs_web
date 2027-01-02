@@ -27,7 +27,7 @@ export function withKaihouVoidCount<A extends { kaihouVoid?: "tenkaihou" | "yami
     // takeGrandwalkerCores は型の判別共用体で void に限る。lifeCrush は dest の型と分けられないので、ここで止める
     const where = action.dest ?? action.to
     if (where !== "void") throw new Error(`kaihouVoid はボイドに置く処理（dest/to が void）にだけ書く（実際は ${where}）`)
-    for (const source of effectSourcesWithTrash(board, owner)) {
+    for (const source of effectSourcesWithTrash(board, owner, "kaihouVoidCount")) {
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "kaihouVoidCount") continue

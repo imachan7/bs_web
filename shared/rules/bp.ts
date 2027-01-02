@@ -879,7 +879,7 @@ function eachBpAura(board: Board, ownerPid: PlayerId, inst: CardInstance, onAmou
         // 古代闘技場Lv1：この陣営の「BPを+する」効果は発揮されない。オーラは1体ぶんずつ加算されるため、
         // 加算値が正のものだけを落とす（BP-のオーラは抑止の対象外。現データに負のBPオーラは無い）
         const bpBuffSuppressed = isBpBuffSuppressed(board, pid)
-        const sources = effectSourcesWithTrash(board, pid)
+        const sources = effectSourcesWithTrash(board, pid, "aura:bp")
         for (const source of sources) {
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "aura" || effect.aura.type !== "bp") continue

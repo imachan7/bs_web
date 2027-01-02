@@ -172,7 +172,7 @@ export function activeConstraintsWithSource(
     const isNexus = board.players[pid].field.nexuses.includes(inst)
     const isGrandwalker = board.players[pid].field.grandwalkers.includes(inst)
     const isCreationStone = board.players[pid].field.creationStones.includes(inst)
-    const sources = effectSourcesWithTrash(board, pid)
+    const sources = effectSourcesWithTrash(board, pid, "constraintGrant")
     for (const source of sources) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
@@ -211,7 +211,7 @@ export function activeConstraintsWithSource(
     // target:"opponentAll"（N9）：発生源の持ち主から見て相手の側（pid）に効く制約。
     // phaseTurn・turn は効果文どおり発生源の持ち主（oppPid）基準で判定する
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
-    for (const source of fromOpponent && !selfSuppressed ? effectSourcesWithTrash(board, oppPid) : []) {
+    for (const source of fromOpponent && !selfSuppressed ? effectSourcesWithTrash(board, oppPid, "constraintGrant") : []) {
         const sourceLevel = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "constraintGrant" || effect.target !== "opponentAll") continue
@@ -399,7 +399,7 @@ export function hasGlobalConstraint(
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         // effectSourcesWithTrash()：仮想発生源とトラッシュ発揮（whileInTrash）も含める。
         // ただしトラッシュ効果停止の判定自身は effectSourcesWithTrash が呼ぶため、再帰を避けて場だけを見る
-        for (const inst of skipTrash ? effectSources(board, pid) : effectSourcesWithTrash(board, pid)) {
+        for (const inst of skipTrash ? effectSources(board, pid) : effectSourcesWithTrash(board, pid, `globalConstraint:${type}`)) {
             const level = currentLevel(inst).level
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue

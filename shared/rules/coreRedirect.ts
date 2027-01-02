@@ -34,7 +34,7 @@ export function coresToOpponentReserveGoToTrash(
     }
     for (const owner of ["p1", "p2"] as PlayerId[]) {
         if (owner === targetPid) continue
-        for (const inst of effectSourcesWithTrash(board, owner)) {
+        for (const inst of effectSourcesWithTrash(board, owner, "globalConstraint:coresToOpponentReserveGoToTrash")) {
             for (const effect of card(inst.cardId).effects) {
                 if (effect.kind !== "globalConstraint") continue
                 if (effect.constraint.type !== "coresToOpponentReserveGoToTrash") continue
