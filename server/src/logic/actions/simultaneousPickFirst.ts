@@ -105,7 +105,7 @@ export function simultaneousPickFirstHandler(ctx: ActionCtx, action: Simultaneou
     const items: { action: EffectAction; targetInstanceId?: string }[] = []
     for (const [i, m] of [...members.entries()].sort((a, b) => a[1].resolveOrder - b[1].resolveOrder)) {
         const picked = memberChosen[i]!
-        if (m.kind === "draw" || m.kind === "timedEffect") items.push({ action: m.action })
+        if (m.kind === "draw" || m.kind === "timedEffect" || m.kind === "removeAllBraves" || m.kind === "takeGrandwalkerCores") items.push({ action: m.action })
         else if (m.kind === "destroyGrandwalker") {
             if (picked.length > 0) items.push({ action: { ...m.action, pickedIds: picked } })
         } else if (picked.length > 0) {

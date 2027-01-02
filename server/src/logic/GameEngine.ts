@@ -76,7 +76,7 @@ import { summonPayOffOptions, summonCostWithPayOff } from "../../../shared/summo
 import { executeSummonPreludes, prepareSummonPreludeBeforeMove, resolvePreludeDiscardCardIds, type SummonPreludeResolution } from "./summonPrelude"
 import { decideSummonSoulMaintain, executeSummonCorePay, planSummonPayment } from "./summonPayPlanning"
 import { payOffDestroy } from "./summonPayOff"
-import { summonCostWithPrelude, summonPreludeReduction, summonPreludeSetCost, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
+import { summonCostWithPrelude, summonPreludeFillAllReduction, summonPreludeReduction, summonPreludeSetCost, type SummonOrigin, type SummonPreludeTarget } from "../../../shared/rules/summonPrelude"
 import { noteSummonCostAllCoverage } from "../../../shared/rules/summonCostAll"
 import { wouldDepleteOf, moveSoulCore, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreInTrash, soulCoreOnInstance, normalReserveOf, normalTrashOf, payCoresToTrash } from "./soulCore"
 import { soulCoreFromTrashBlocked } from "../../../shared/rules/constraints"
@@ -111,6 +111,7 @@ import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscar
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { addGrandwalkerCores } from "./grandwalker/oracle"
+import { exhaustNexus } from "./state/exhaust"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -848,7 +849,7 @@ export function doSummon(
     })
     if (!payPlan.ok) return null
     const { maintain, discardPaid, discardIds, paidWithSoulCore } = payPlan
-    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && summonPreludeSetCost(state, pid, cardId, preludeTargets, summonOrigin) === undefined && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
+    const paidOriginalCost = payAllCost === undefined && !sokuFree && altSummonNexusInstanceIds === undefined && !isSoulSoku && !isSoulCoreToTrash && !isFlashGwPay && payOff === undefined && discardPaid === 0 && actualMilled === 0 && preludeDiscount === 0 && summonPreludeSetCost(state, pid, cardId, preludeTargets, summonOrigin) === undefined && !summonPreludeFillAllReduction(state, pid, cardId, preludeTargets, summonOrigin) && isOriginalSummonCost(state, pid, card, { fromHand: true, ...(faceDown ? { origin: "tegamotoFaceDown" as const } : fromTegamoto === true ? { origin: "tegamoto" as const } : {}), ...(useOptionalCost !== undefined ? { costOverride: useOptionalCost } : {}), exReductionSymbols })
     consumeSummonCostSetOnce(state, pid, card); consumeHandCostDelta(state, pid, cardId)
     // summonPrelude の手札破棄対象は handIndex で抜く前に cardId へ解決しておく
     const preludeDiscardCards = resolvePreludeDiscardCardIds(state, pid, cardId, preludeTargets, summonOrigin)
@@ -939,14 +940,24 @@ export function doSummon(
         const retSp = player.field.spirits.find((s) => s.instanceId === mode.returnSpiritInstanceId)
         if (retSp !== undefined) markBounce(state, pid, retSp, "hand", card.name)
     }
+    // C13A-8（CB13-031(A)）：条件に合う回復状態の自分のネクサス1つを疲労させることでコストを支払わずに召喚する
+    if (mode.kind === "flashSummon" && mode.exhaustNexusInstanceId !== undefined) {
+        const exNx = player.field.nexuses.find((n) => n.instanceId === mode.exhaustNexusInstanceId)
+        if (exNx !== undefined) {
+            exhaustNexus(state, pid, exNx, { kind: "cost", actorPid: pid, sourceType: card.type })
+            log(state, `${player.name}は${card.name}の効果で${getCard(exNx.cardId).name}を疲労させた。`)
+        }
+    }
     const { placedFromField, millFallbackSoulMaintain, soulTrashed } = executeSummonCorePay(
         state, pid, payPlan, cost, isSoulSoku || isSoulCoreToTrash, soulSokuBase, soulSokuFromReserve, paySources, paySoulCoreFromReserve,
     )
     // ⚠️ 維持コアをリザーブから引くのは**場に出す時点**（placeSummonedSpirit）。
     // 手順が「コストを支払う → 転召 → 維持コアを置く → 召喚完了」なのでここでは引かない
 
-    // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）
-    const summonedBy = isSoulSoku ? "soulSoku" : isSoku ? "soku" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon"
+    // フラッシュでの手札からの召喚：【神速】は "soku"、【ソウル神速】は "soulSoku"（Q16766：【神速】として扱わない）、【武力介入】は "buryokuKainyu"
+    const flashEntry = mode.kind === "flashSummon" ? card.effects.find((e) => e.id === mode.effectId) : undefined
+    const flashKeyword = flashEntry?.kind === "flashSummonFromHand" ? flashEntry.keyword : undefined
+    const summonedBy = isSoulSoku ? "soulSoku" : isSoku ? "soku" : flashKeyword === "buryokuKainyu" ? "buryokuKainyu" : altSummonNexusInstanceIds !== undefined || sokuFreeChoice === true || isFlashFreeSummon(state, pid, cardId, flashZone) ? "freeEffect" : "summon"
     payConditionExhaust()
     const inst = createSummoned(state, pid, cardId, maintain, fromTegamoto ? "tegamoto" : "hand", summonedBy, exhaustChoice !== null ? true : undefined, summonedBy === "summon" ? undefined : pid)
     const flashNote = isSoulSoku ? "【ソウル神速】で" : isSoku ? "【神速】で" : ""

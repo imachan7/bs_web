@@ -76,7 +76,8 @@ type EffectDefBase =
           outsideFieldOnly?: true // 手札・デッキ・トラッシュなど場の外でだけ持つ（BS23-X01「このカードは【強化】を持つものとして扱う」。場では持たない＝Q4582・Q4583）
           // ⚠️ このキーはゲートを実装したkindにしか宣言できない（他kindに書くとvalidate:cardsが落ちる）
           colors?: Color[] // 装甲用: この色の相手効果を受けない
-          sourceMaxCost?: number // PS装甲・弾幕用: このコスト以下の相手効果を受けない（Q1213〜Q1218・Q1232〜Q1234）
+          sourceMaxCost?: number // PS装甲・VPS装甲・弾幕用: このコスト（VPS装甲は本来のコスト）以下の相手効果を受けない（Q1213〜Q1218・Q1232〜Q1234・Q1404〜Q1408）
+          sourceLevels?: number[] // TP装甲用: このLvの相手スピリットの効果を受けない（Q1362〜Q1364）
           color?: Color | "all" // Uハンド用: 手札から発動できるバーストカードの色（"all"＝全色。colors は装甲用の欄なので流用しない）
           colorsFrom?: "opponentFieldSymbols" | "selfColors" // 装甲/重装甲用: 固定値の代わりに相手フィールド色または自分の色（instColors込み）を毎回算出（【装甲：∞】【重装甲：可変】）
           count?: number // 暴風用: 指定数（【暴風：2】＝2体）
@@ -278,6 +279,7 @@ type EffectDefBase =
           alsoInMainReserveOnly?: never
           discardHandCost?: never
           returnOwnSpiritFilter?: never
+          exhaustOwnNexusFilter?: never
           then?: never
           oncePerTurn?: never
           onceScope?: never
@@ -304,6 +306,7 @@ type EffectDefBase =
           alsoInMainReserveOnly?: never
           discardHandCost?: never
           returnOwnSpiritFilter?: never
+          exhaustOwnNexusFilter?: never
           then?: never
           oncePerTurn?: never
           onceScope?: never
@@ -330,7 +333,35 @@ type EffectDefBase =
           grandwalkerPay?: never
           alsoInMainReserveOnly?: never
           discardHandCost?: never
+          exhaustOwnNexusFilter?: never
           then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          flashEffect: boolean
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "freeExhaustOwnNexus" // C13A-8（CB13-031(A)）：条件に合う回復状態の自分のネクサス1つを疲労させることで、コストを支払わずに召喚する
+          exhaustOwnNexusFilter: { color: Color; family: string }
+          then: EffectAction
+          // 他の枝の欄はこの枝に書けない
+          from?: never
+          keyword?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          ownCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          trashExcludeCostMod?: never
+          orGrandwalkerCost?: never
+          grandwalkerPay?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          returnOwnSpiritFilter?: never
           oncePerTurn?: never
           onceScope?: never
       }

@@ -38,7 +38,7 @@ import { destroyCombinedBrave, destroyCombinedBraves, returnCombinedBraveToHand,
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { noteCoverage } from "../../../../shared/coverage"
 import { cardHasColor, cardHasFamily, cardNameContains, effectiveBp, instColors, hasGlobalConstraint, instBaseCost, instIsCombined, isTrashCardProtected, matchesCostFilter, checkAuraCondition, directAttackFilterOf, mustBeAttackTargetIds, battlers, instEffectsSuppressed, noteHeldKeyword } from "../../../../shared/rules"
-import { attackStepEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
+import { attackStepEndBlockedByEffect, battleEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { matchesDirectedAttackFilter } from "../../../../shared/block"
 import { braveCombineCandidates } from "../../../../shared/summon"
@@ -60,9 +60,13 @@ const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
 }
 
 const endBattleHandler: ActionHandler<"endBattle"> = (ctx) => {
-    const { state, sourceName } = ctx
+    const { state, owner, sourceName } = ctx
     if (!state.battle) {
         log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
+        return
+    }
+    if (battleEndBlockedByEffect(state, owner)) {
+        log(state, `${sourceName}：バトルを終了できない効果により、バトルは終了しない。`)
         return
     }
     log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)

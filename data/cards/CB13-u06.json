@@ -1,0 +1,1645 @@
+[
+  {
+    "cardId": "CB13-004",
+    "name": "クシャトリヤ・ベッセルング",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このカードはカード名：「クシャトリヤ」としても扱う。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n自分のトラッシュにある系統：「袖付き」を持つスピリットカード1枚か、系統：「パイロット」を持つ赤のブレイヴカード1枚を手札に戻す。\nLv1･Lv2･Lv3《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる。\nこのとき、自分のフィールド/リザーブのコア1個を、この転醒後スピリットに置ける。",
+    "effects": [
+      {
+        "id": "CB13-004-e1",
+        "kind": "cardStateNameAs",
+        "levels": null,
+        "name": "クシャトリヤ"
+      },
+      {
+        "id": "CB13-004-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "anyOf": [
+              {
+                "cardType": "spirit",
+                "family": "袖付き"
+              },
+              {
+                "cardType": "brave",
+                "color": "red",
+                "family": "パイロット"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-004_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "selfLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "ownCore"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-004_B",
+    "name": "クシャトリヤ・リペアード",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\n自分のトラッシュのコアを、系統：「MS」を持つ自分の赤のスピリットに好きなだけ置く。\nLv1･Lv2･Lv3\nフラッシュ『自分のアタックステップ』\n3コスト支払うことで、系統：「MS」を持つ赤の自分のスピリット1体を回復させる。\nこの効果でカード名に「ユニコーン」を含むスピリットが回復したとき、自分はデッキから2枚ドローできる。",
+    "effects": [
+      {
+        "id": "CB13-004_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "to": "spirit",
+          "count": "all",
+          "upTo": true,
+          "spread": true,
+          "filter": {
+            "color": "red",
+            "family": "MS"
+          }
+        }
+      },
+      {
+        "id": "CB13-004_B-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "cost": {
+          "reserveToTrash": 3
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "refresh",
+              "count": 1,
+              "filter": {
+                "color": "red",
+                "family": "MS"
+              },
+              "recordOnlyRefreshed": true
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastTargetMatches": {
+                  "nameContains": "ユニコーン"
+                }
+              },
+              "then": {
+                "type": "draw",
+                "count": 2,
+                "optional": true
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-004",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-010",
+    "name": "ユニコーンガンダム［ユニコーンモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から4枚オープンできる。\nその中の系統：「パイロット」を持つ赤のブレイヴカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2･Lv3《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、シンボル2つ以上のスピリットがいるとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB13-010-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "cardType": "brave",
+                "color": "red",
+                "family": "パイロット"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-010_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          2,
+          3
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": {
+              "anyFieldSpiritMinSymbols": 2
+            }
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-010_B",
+    "name": "ユニコーンガンダム［デストロイモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットに赤シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB13-010_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      },
+      {
+        "id": "CB13-010_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      },
+      {
+        "id": "CB13-010_B-e3",
+        "kind": "symbolAddGrant",
+        "levels": [
+          2,
+          3
+        ],
+        "target": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "color": "red",
+        "count": 1
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-010",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-014",
+    "name": "デルタプラス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手札にある系統：「パイロット」を持つ赤のブレイヴカード1枚を、コストを支払わずに召喚できる。\nこの効果でカード名に「リディ」を含むブレイヴを召喚したとき、自分の手札にあるカード名に「ミネバ」を含むブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットがアタックしたとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB13-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "count": 1,
+              "optional": true,
+              "pay": "free",
+              "pick": {
+                "cardType": "brave",
+                "color": "red",
+                "family": "パイロット"
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "nameIncludes": "リディ"
+                }
+              },
+              "then": {
+                "type": "moveCards",
+                "from": "hand",
+                "dest": "summon",
+                "count": 1,
+                "optional": true,
+                "pay": "free",
+                "pick": {
+                  "cardType": "brave",
+                  "nameIncludes": "ミネバ"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-014_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          2,
+          3
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-014_B",
+    "name": "デルタプラス［ウェイブライダー形態］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS",
+      "MA",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nこのターンの間、自分の赤の合体スピリット1体は相手のスピリットからブロックされない。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nバトル終了時、このスピリットを転醒前スピリットに戻せる。",
+    "effects": [
+      {
+        "id": "CB13-014_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": {
+            "color": "red",
+            "combined": true
+          },
+          "content": [
+            {
+              "type": "unblockable",
+              "from": {
+                "kinds": [
+                  "spirit"
+                ]
+              },
+              "opponentOnly": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-014_B-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "whileCombined": true,
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "flipBackToFront",
+          "cores": "keep"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-014",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-027",
+    "name": "ストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「連合」/「オーブ」/「パイロット」を持つ白のカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のスピリットがアタック/ブロックしたとき、1コスト支払うことで、このスピリットを裏返す。",
+    "effects": [
+      {
+        "id": "CB13-027-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "keepScope": true,
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "color": "white",
+                "family": [
+                  "連合",
+                  "オーブ",
+                  "パイロット"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-027-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-027_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "opponentSpiritAttacksOrBlocks"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-027_B",
+    "name": "エールストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\nボイドからコア1個を、系統：「MS」を持つ自分の白のスピリットに置くことで、このターンの間、そのスピリットをBP+5000する。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB13-027_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "filter": {
+              "color": "white",
+              "family": "MS"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "side": "own",
+            "duration": "turn",
+            "target": "lastTargets",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 5000
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-027_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "count": 1,
+            "filter": {
+              "color": "white",
+              "family": "MS"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "side": "own",
+            "duration": "turn",
+            "target": "lastTargets",
+            "content": [
+              {
+                "type": "bp",
+                "amount": 5000
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-027_B-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-027",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-028",
+    "name": "デュエルガンダム アサルトシュラウド",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットが相手によってフィールドを離れるとき、このスピリットを裏返せる。\nLv1･Lv2『このスピリットのブロック時』\nBP5000以下の相手のスピリット1体を手札に戻す。\nさらに、このターンの間、系統：「ザフト」を持つ自分のスピリットすべては、疲労状態でブロックできる。\nLv2『自分のエンドステップ』\n系統：「ザフト」を持つ自分のスピリットすべてを回復させる。",
+    "effects": [
+      {
+        "id": "CB13-028-e1",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "maxBp": 5000
+              }
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": {
+                "family": "ザフト"
+              },
+              "content": [
+                {
+                  "type": "canBlockWhileRested"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-028-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "refresh",
+          "all": true,
+          "filter": {
+            "family": "ザフト"
+          }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-028_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "selfLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-028_B",
+    "name": "デュエルガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nBP8000以上の相手のスピリット1体をデッキの下に戻す。\nこの効果は【PS装甲】/【VPS装甲】以外では防げない。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、ターンに1回、回復状態でフィールドに残る。",
+    "effects": [
+      {
+        "id": "CB13-028_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "minBp": 8000
+          },
+          "pierce": {
+            "stoppedOnlyBy": [
+              "psArmor",
+              "vpsArmor"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-028_B-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "CB13-028_B-e3",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnReturn": "leave",
+        "oncePerTurn": true,
+        "revived": {
+          "rested": false
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-028",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-029",
+    "name": "イージスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "系統：「ザフト」/「パイロット」を持つ自分の白の効果でデッキからオープンされたこのカードは、コストを支払わずに召喚できる。\nLv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n自分のアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB13-029-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "white",
+          "family": [
+            "ザフト",
+            "パイロット"
+          ]
+        },
+        "timing": "immediate",
+        "dest": "summon",
+        "optional": true,
+        "pay": "free",
+        "exhausted": false,
+        "uniquePerOpen": false
+      },
+      {
+        "id": "CB13-029-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-029_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "own",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-029_B",
+    "name": "イージスガンダム［MA形態］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "MS",
+      "MA",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のスピリット1体を指定する。\nそのスピリットは疲労し、次の相手のエンドステップまで回復できない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nバトル終了時、このスピリットを転醒前スピリットに戻せる。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB13-029_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "timedEffect",
+              "side": "opponent",
+              "duration": "nextOpponentEndStep",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "cantRefresh"
+                }
+              ]
+            },
+            {
+              "type": "exhaust",
+              "count": 1,
+              "filter": {
+                "lastTarget": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-029_B-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "flipBackToFront",
+          "cores": "keep"
+        }
+      },
+      {
+        "id": "CB13-029_B-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-029",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-030",
+    "name": "エールストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、1コスト支払うことで、このスピリットを裏返す。",
+    "effects": [
+      {
+        "id": "CB13-030-e1",
+        "kind": "handSwapOnEvent",
+        "keyword": "kansou",
+        "levels": null,
+        "event": "ownSpiritAttackOrBlock",
+        "subjectFilter": {
+          "nameContains": "ストライクガンダム"
+        },
+        "posture": "refreshed",
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        }
+      },
+      {
+        "id": "CB13-030-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-030_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-030_B",
+    "name": "ランチャーストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\nBP10000以下の相手のスピリット1体をデッキの下に戻せる。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2･Lv3\nこのスピリットを【換装】で入れ替えるとき、このスピリットの『このスピリットの転醒時』効果を発揮できる。",
+    "effects": [
+      {
+        "id": "CB13-030_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": 10000
+          }
+        }
+      },
+      {
+        "id": "CB13-030_B-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "CB13-030_B-e3",
+        "kind": "onKeywordReturnToHand",
+        "levels": [
+          2,
+          3
+        ],
+        "keyword": "kansou",
+        "fireOwnTrigger": "onFlip",
+        "optional": true
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-030",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB13-031",
+    "name": "ソードストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、系統：「母艦」を持つ自分の白のネクサス1つを疲労させることで、コストを支払わずに召喚できる。\nそうしたとき、自分の手札1枚を破棄することで、相手のスピリット1体を手札に戻し、自分はデッキから1枚ドローする。\nLv2【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB13-031-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "payment": "freeExhaustOwnNexus",
+        "exhaustOwnNexusFilter": {
+          "color": "white",
+          "family": "母艦"
+        },
+        "then": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "return",
+                "to": "hand",
+                "count": 1
+              },
+              {
+                "type": "draw",
+                "count": 1
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-031-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2
+        ],
+        "sourceMaxCost": 4
+      }
+    ],
+    "face": "front",
+    "backFace": "CB13-031_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "flashTiming",
+            "turn": "both",
+            "condition": null
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-031_B",
+    "name": "エールストライクガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『相手のアタックステップ』\n相手のスピリットがアタックしたとき、カード名に「ガンダム」を含む自分の白のスピリット1体を回復させる。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2･Lv3『お互いのアタックステップ開始時』\nこのターンの間、相手のスピリット1体をコスト4にする。",
+    "effects": [
+      {
+        "id": "CB13-031_B-e1",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "phase": "attack",
+        "turn": "opponent",
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "color": "white",
+            "nameContains": "ガンダム"
+          }
+        }
+      },
+      {
+        "id": "CB13-031_B-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "CB13-031_B-e3",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          2,
+          3
+        ],
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "opponent",
+          "count": 1,
+          "content": [
+            {
+              "type": "cost",
+              "amount": 0,
+              "setTo": 4
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB13-031",
+    "countOnFlip": 0
+  }
+]

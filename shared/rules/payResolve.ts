@@ -82,7 +82,7 @@ import { bofuCountFor } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import { isOnlyColor, instColors, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
+import { isOnlyColor, instColors, instFamilies, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
@@ -1067,7 +1067,8 @@ export function canPayResolveShared(
                 ...(srcType !== undefined ? { sourceType: srcType } : {}),
                 ...(self !== null ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
             }
-            const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+            const imajinMatch = (c: CardInstance): boolean =>
+                (action.imajinOnly !== true || isImajinBrave(c.cardId)) && (action.braveFamilyExclude === undefined || !instFamilies(c).includes(action.braveFamilyExclude))
             const spiritBraves = oppPlayer.field.spirits.filter(
                 (sp) =>
                     card(sp.cardId).type === "brave" &&

@@ -50,6 +50,7 @@ export type AuraCondition =
     | { anyOf: AuraCondition[] } // いずれか1つが成り立つ間（重ねない。X13-16 Lv2-4：「バーストをセットしている間／バースト効果を持つ相手のスピリットがいる間」＝どちらか成立で+10000。オーラを2つに分けると両方成立で二重になる）
     | { not: AuraCondition } // 条件が成り立っていない間（BS25-004-2・BS25-037-2「自分のアルティメットがいるとき、かわりに」＝排他のもう一方の aura）
     | { opponentSpiritMatches: TargetFilter } // 持ち主から見た相手のスピリットのうち絞り込みに合うものが1体以上いる間（ownSpiritMatches の相手側。X13-16）
+    | { opponentCardMatches: { kinds: ("spirit" | "brave" | "nexus")[]; family: FamilyFilter; printedCostIn: number[] } } // C13B-1（CB13-044 Lv2）：相手の場に指定種別・系統・本来のコスト一致のカードが1枚以上いる間
     | { ownSpiritMatches: TargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる間（発生源自身も数える。excludeSelf は効かない。26RBS03-062「効果の記述を持たない自分の青のスピリットがいるなら」）
     | { selfSpiritCores: { atLeast?: number; atMost?: number } } // 発生源のスピリット（合体中のブレイヴはホスト）の上のコア数が範囲内の間（BS17-057「このスピリットのコアが2個の間」）
     | { ownColorSymbolsAtLeast: { color: SymbolMark; count: number } } // 自分のフィールドの指定色・神シンボルの合計がcount個以上（スピリット/ネクサス/創界神。countSymbols と同じ数え方。26RSD04-002・Q600）

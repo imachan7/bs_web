@@ -45,6 +45,7 @@ import { forwardSpiritTriggerNegate, forwardSpiritTriggerNegateSeq } from "../sp
 import { unpayableLine } from "./payReason"
 import { redirectedTargetId, settleList } from "../designation"
 import { endBattleNow } from "../battleResolve"
+import { battleEndBlockedByEffect } from "../../../../shared/rules/attackStepGate"
 import { destroyNexus } from "../removal"
 import { fireEventBursts, markSummonEffectResolved } from "../keywords/burst"
 import { unknownCondition } from "../../../../shared/unknownCondition"
@@ -499,6 +500,10 @@ const simultaneousReturnHandler: ActionHandler<"simultaneous"> = (ctx, action) =
         if (!hasEndBattle) return
         if (!state.battle) {
             log(state, `${sourceName}：バトルが発生していないため終了できなかった。`)
+            return
+        }
+        if (battleEndBlockedByEffect(state, owner)) {
+            log(state, `${sourceName}：バトルを終了できない効果により、バトルは終了しない。`)
             return
         }
         log(state, `${sourceName}によって、行っていたバトルはただちに終了した。`)
@@ -1860,8 +1865,8 @@ const handlers = {
             return
         }
         const inst = chosen ?? targets[0]!
-        stayOnFieldRevived(ctx.state, ctx.owner, inst, inst.isRested)
-        log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で同じ状態でフィールドに残った。`)
+        stayOnFieldRevived(ctx.state, ctx.owner, inst, action.rested ? true : inst.isRested)
+        log(ctx.state, `${ctx.state.players[ctx.owner].name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${action.rested ? "疲労状態" : "同じ状態"}でフィールドに残った。`)
     },
     returnOneLeavingByHandSummonInternal: (ctx, action) => {
         // 離脱待機中（破壊・消滅・戻し）の自分のスピリットで filter に合う1体を持ち主が選んで手札に戻す（F3435-24・BSC35-XXA01・Q12447）。

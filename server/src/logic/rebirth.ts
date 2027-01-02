@@ -12,6 +12,7 @@ import {
     instColors,
     instEffectsSuppressed,
     instKind,
+    instanceSymbolCount,
     matchesTarget,
     minLevelCores,
     rokutenSymbolColorCount,
@@ -24,7 +25,7 @@ import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
 import { effectLevelMet } from "../../../shared/rules/ignoreEffectLevel"
-import { isTrashWaiting } from "../../../shared/rules/waiting"
+import { isTrashWaiting, isWaiting } from "../../../shared/rules/waiting"
 import { randomId } from "../../../shared/randomId"
 import { countOf } from "./count"
 import { flipCard, previewFlip } from "./flip"
@@ -303,6 +304,7 @@ function buildRebirthOptionInfo(state: GameState, pid: PlayerId, inst: CardInsta
     const { level, bp, willDeplete } = previewFlip(state, pid, inst.instanceId, backCard, afterCores)
     return {
         backCardId: frontCard.backFace,
+        rebirthName: rebirth.name,
         afterLevel: level,
         afterBp: bp,
         coresText: coresDescription(rebirth.cores),
@@ -322,6 +324,7 @@ function buildMagicRebirthOptionInfo(state: GameState, pid: PlayerId, magicEntry
             : previewMagicFlipToBrave(state, pid, backCard, rebirth.cores.type === "ownSpiritOrReserveOnSpiritState")
     return {
         backCardId: frontCard.backFace,
+        rebirthName: rebirth.name,
         afterLevel: level,
         afterBp: bp,
         coresText: coresDescription(rebirth.cores),
@@ -467,17 +470,25 @@ export function collectAttackRebirths(
         return false
     })
     appendRebirthBundle(state, attackerPid, "アタックしたとき", ownMatched, items, eventKey)
-    if (exhaustedAttackers.length > 0) {
+    const hasSpiritAttacker = attackers.some((a) => instKind(a) === "spirit")
+    if (hasSpiritAttacker || exhaustedAttackers.length > 0) {
         const oppPid = opponentOf(attackerPid)
+        let byOppSpiritAttack = false
         const oppMatched = matchFieldRebirths(state, oppPid, (self, when) => {
-            if (when.on !== "exhausted" || when.side !== "opponent") return false
-            return exhaustedAttackers.some((ex) => matchesTarget(state, oppPid, ex, when.filter, self.instanceId))
+            if (when.on === "opponentSpiritAttacksOrBlocks" && hasSpiritAttacker) {
+                byOppSpiritAttack = true
+                return true
+            }
+            if (when.on === "exhausted" && when.side === "opponent" && exhaustedAttackers.length > 0) {
+                return exhaustedAttackers.some((ex) => matchesTarget(state, oppPid, ex, when.filter, self.instanceId))
+            }
+            return false
         })
-        appendRebirthBundle(state, oppPid, "相手のスピリットが疲労したとき", oppMatched, items, eventKey)
+        appendRebirthBundle(state, oppPid, byOppSpiritAttack ? "相手のスピリットがアタックしたとき" : "相手のスピリットが疲労したとき", oppMatched, items, eventKey)
     }
 }
 
-// 14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
+// 14・9（ブロック宣言）：selfBlockedBy / opponentSpiritAttacksOrBlocks / ブロック疲労（exhausted。Q8343）
 export function collectBlockRebirths(
     state: GameState,
     blockerPid: PlayerId,
@@ -488,9 +499,13 @@ export function collectBlockRebirths(
     items: CollectedTrigger[],
     eventKey: string,
 ): void {
+    const hasSpiritBlocker = blockers.some((b) => instKind(b) === "spirit")
     const attackerMatched = matchFieldRebirths(state, attackerPid, (self, when) => {
         if (when.on === "selfBlockedBy" && attacker !== undefined && self.instanceId === attacker.instanceId) {
             return blockers.some((b) => instKind(b) === "spirit" && b.cores >= when.minCores)
+        }
+        if (when.on === "opponentSpiritAttacksOrBlocks" && blockerPid !== attackerPid && hasSpiritBlocker) {
+            return true
         }
         if (when.on === "exhausted" && when.side === "opponent" && blockerPid !== attackerPid) {
             return exhaustedBlockers.some((ex) => matchesTarget(state, attackerPid, ex, when.filter, self.instanceId))
@@ -500,6 +515,11 @@ export function collectBlockRebirths(
     appendRebirthBundle(state, attackerPid, "ブロックされたとき", attackerMatched, items, eventKey)
     let byBlock = false // 見出しの言葉だけに使う（ブロックそのものがきっかけの転醒が1つでもあるか）
     const defenderMatched = matchFieldRebirths(state, blockerPid, (self, when) => {
+        if (when.on === "selfBlocks") {
+            const hit = blockers.some((b) => b.instanceId === self.instanceId)
+            byBlock ||= hit
+            return hit
+        }
         if (when.on === "ownBlocksOrRefreshed") {
             const hit = blockers.some((b) => matchesTarget(state, blockerPid, b, when.filter, self.instanceId))
             byBlock ||= hit
@@ -927,6 +947,18 @@ export function notifyOwnCoresReached(state: GameState, pid: PlayerId, inst: Car
     }
 }
 
+function flashRebirthWhenMatches(state: GameState, pid: PlayerId, when: Extract<RebirthWhen, { on: "flashTiming" }>): boolean {
+    if (when.turn === "own" && state.turnPlayer !== pid) return false
+    if (when.condition !== null) {
+        const minSym = when.condition.anyFieldSpiritMinSymbols
+        const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
+            (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
+        )
+        if (!hasMatch) return false
+    }
+    return true
+}
+
 // 15（フラッシュタイミングの起動《転醒》。フラッシュ効果ではないのでフラッシュ効果使用禁止では止まらない）
 export function validateRebirthFlash(state: GameState, pid: PlayerId, instanceId: string): string | null {
     if (state.winner) return "ゲームは終了しています"
@@ -937,7 +969,7 @@ export function validateRebirthFlash(state: GameState, pid: PlayerId, instanceId
     if (!inst) return "対象のカードがフィールドにありません"
     const card = getCard(inst.cardId)
     if (card.face !== "front") return "表の転醒カードではありません"
-    const idx = card.rebirth.findIndex((r) => r.when.some((w) => w.on === "flashTiming"))
+    const idx = card.rebirth.findIndex((r) => r.when.some((w) => w.on === "flashTiming" && flashRebirthWhenMatches(state, pid, w)))
     if (idx === -1) return "フラッシュタイミングで使える《転醒》がありません"
     if (!isRebirthBasicEligible(state, pid, inst, card.rebirth[idx]!)) return "《転醒》の条件を満たしていません"
     return null
@@ -954,7 +986,7 @@ export function flashRebirthCandidates(state: GameState, pid: PlayerId): CardIns
 export function flashRebirthOptions(state: GameState, pid: PlayerId): { cardId: string; rebirth: RebirthOptionInfo }[] {
     return flashRebirthCandidates(state, pid).flatMap((inst) => {
         const card = getCard(inst.cardId)
-        const rebirth = card.face === "front" ? card.rebirth.find((r) => r.when.some((w) => w.on === "flashTiming")) : undefined
+        const rebirth = card.face === "front" ? card.rebirth.find((r) => r.when.some((w) => w.on === "flashTiming" && flashRebirthWhenMatches(state, pid, w))) : undefined
         return rebirth === undefined ? [] : [{ cardId: inst.cardId, rebirth: buildRebirthOptionInfo(state, pid, inst, rebirth) }]
     })
 }
@@ -965,7 +997,7 @@ export function doRebirthFlash(state: GameState, pid: PlayerId, instanceId: stri
     const inst = findFieldInstance(state, pid, instanceId)!
     const card = getCard(inst.cardId)
     if (card.face !== "front") return "表の転醒カードではありません"
-    const rebirthIndex = card.rebirth.findIndex((r) => r.when.some((w) => w.on === "flashTiming"))
+    const rebirthIndex = card.rebirth.findIndex((r) => r.when.some((w) => w.on === "flashTiming" && flashRebirthWhenMatches(state, pid, w)))
     const entry: RebirthEntry = { instanceId: inst.instanceId, rebirthIndex }
     resolveAction(state, pid, inst, {
         type: "rebirthBundleInternal",
@@ -1081,7 +1113,7 @@ function executeAllToVoid(state: GameState, pid: PlayerId, inst: CardInstance, l
 
 // === 束ねた《転醒》の解決ハンドラ ===
 
-function candidateOptionLabels(valid: { cardId: string }[]): string[] {
+function candidateOptionLabels(valid: { cardId: string; rebirth: RebirthDef }[]): string[] {
     const counts = new Map<string, number>()
     for (const v of valid) {
         const name = getCard(v.cardId).name
@@ -1092,7 +1124,8 @@ function candidateOptionLabels(valid: { cardId: string }[]): string[] {
         const name = getCard(v.cardId).name
         const idx = (seen.get(name) ?? 0) + 1
         seen.set(name, idx)
-        return (counts.get(name) ?? 0) > 1 ? `${name}（${idx}）を転醒` : `${name}を転醒`
+        const verb = v.rebirth.name === "零転醒" ? "零転醒" : "転醒"
+        return (counts.get(name) ?? 0) > 1 ? `${name}（${idx}）を${verb}` : `${name}を${verb}`
     })
 }
 
@@ -1177,10 +1210,11 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
                 }
             })
             const firstSelf = valid[0]!.kind === "field" ? valid[0]!.inst : null
+            const verb = valid.every((v) => v.rebirth.name === "零転醒") ? "零転醒" : "転醒"
             requestChoice(
                 state,
                 pid,
-                `${action.reason}：転醒するカードを選んでください（転醒は同時に使えません）`,
+                `${action.reason}：${verb}するカードを選んでください（転醒は同時に使えません）`,
                 [],
                 false,
                 action,

@@ -1,0 +1,1826 @@
+[
+  {
+    "cardId": "CB13-017",
+    "name": "フルアーマー・ユニコーンガンダム［ユニコーンモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\nBP合計10000まで相手のスピリットを好きなだけ破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2\nフラッシュ【NT-D】\nフィールドにシンボル2つ以上のスピリットがいるとき、このスピリットは自分の手札にあるカード名に「デストロイモード」を含むスピリットカード1枚と回復状態で入れ替えられる。\nそうしたとき、相手のネクサス1つを破壊できる。",
+    "effects": [
+      {
+        "id": "CB13-017-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": "any",
+              "budget": {
+                "by": "bp",
+                "amount": 10000
+              },
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-017-e2",
+        "kind": "swapWithHand",
+        "keyword": "ntd",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "any",
+          "turn": "both"
+        },
+        "refreshed": true,
+        "condition": {
+          "anyFieldSpiritMinSymbols": 2
+        },
+        "pick": {
+          "cardType": "spirit",
+          "nameIncludes": "デストロイモード"
+        },
+        "beforeSwap": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1,
+          "upTo": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-018",
+    "name": "シナンジュ［ロケット・バズーカ装備］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n系統：「起幻」を持たない相手の創界神ネクサス1つを破壊する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のネクサス1つを破壊し、自分はデッキから1枚ドローする。\nLv2･Lv3『このスピリットのアタック時』\nバトルしている相手のスピリットを消滅/破壊したとき、このスピリットのシンボル1つにつき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB13-018-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroyGrandwalker",
+          "side": "opponent",
+          "count": 1,
+          "filter": {
+            "familyExclude": "起幻"
+          }
+        }
+      },
+      {
+        "id": "CB13-018-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-018-e3",
+        "kind": "battleWon",
+        "levels": [
+          2,
+          3
+        ],
+        "role": "attacker",
+        "selfOnly": true,
+        "onBattleOpponentLeft": true,
+        "action": {
+          "type": "lifeCrush",
+          "dest": "reserve",
+          "count": 1,
+          "countCounter": "selfSymbols"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-019",
+    "name": "ユニコーンガンダム2号機 バンシィ・ノルン［デストロイモード］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 19000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\nこのスピリットの色を無色として扱う。\nLv1･Lv2･Lv3『このスピリットのアタック時』\n相手のブレイヴ1つを破壊する。\nこの効果発揮後、コア3個以下の相手のスピリット1体を破壊する。\nLv2･Lv3『このスピリットのアタック時』\n相手のスピリット1体のコア3個をリザーブに置き、消滅したとき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB13-019-e1",
+        "kind": "colorlessGrant",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "whileAttacking": true,
+        "keepSymbolColor": true,
+        "target": "self"
+      },
+      {
+        "id": "CB13-019-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeOneOfAnyType",
+              "mode": "destroy",
+              "types": [
+                "brave"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxCores": 3
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-019-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "to": "reserve",
+              "target": "one",
+              "count": 3
+            },
+            {
+              "type": "if",
+              "cond": {
+                "lastEmptied": true
+              },
+              "then": {
+                "type": "lifeCrush",
+                "count": 1,
+                "dest": "reserve"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-020",
+    "name": "ジン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 1,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、手元に置ける。",
+    "effects": [
+      {
+        "id": "CB13-020-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "revived": {
+          "toTegamoto": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-021",
+    "name": "グーン",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト",
+      "水中"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、相手の効果でフィールドを離れるとき、手元に置ける。\nLv2『このスピリットのアタック時』\n系統：「水中」を持つ自分のスピリットが2体以上いるとき、相手のネクサス1つをデッキの下に戻せる。",
+    "effects": [
+      {
+        "id": "CB13-021-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "revived": {
+          "toTegamoto": true
+        },
+        "optional": true
+      },
+      {
+        "id": "CB13-021-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownFamily": "水中"
+            },
+            "atLeast": 2
+          },
+          "then": {
+            "type": "return",
+            "to": "deckBottom",
+            "nexus": "only",
+            "count": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-022",
+    "name": "バクゥ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 2,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3\nこのスピリットは、相手の効果でフィールドを離れるとき、手元に置ける。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nこのバトルの間、相手のスピリットすべては効果で回復できない。",
+    "effects": [
+      {
+        "id": "CB13-022-e1",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponentEffect": true
+        },
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturn": "leave",
+        "revived": {
+          "toTegamoto": true
+        },
+        "optional": true
+      },
+      {
+        "id": "CB13-022-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "side": "opponent",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "cantRefresh",
+                "by": "effect"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-022-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "battle",
+          "side": "opponent",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": {
+                "type": "cantRefresh",
+                "by": "effect"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-023",
+    "name": "M1アストレイ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nターンに1回、系統：「オーブ」/「連合」を持つ自分のスピリットを召喚/転醒したとき、ボイドからコア1個をこのスピリットに置ける。\nLv1･Lv2『相手のターン』\n相手の効果で相手の手札が増えたとき、自分はデッキから1枚ドローできる。",
+    "effects": [
+      {
+        "id": "CB13-023-e1a",
+        "kind": "fieldEvent",
+        "event": "ownSpiritSummoned",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "optional": true,
+        "subjectFilter": {
+          "excludeSelf": true,
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "オーブ",
+            "連合"
+          ]
+        },
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB13-023-e1",
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB13-023-e1b",
+        "kind": "fieldEvent",
+        "event": "ownFlipped",
+        "levels": [
+          1,
+          2
+        ],
+        "selfMode": "source",
+        "ignoreEventTarget": true,
+        "optional": true,
+        "flippedTypes": [
+          "spirit"
+        ],
+        "subjectFilter": {
+          "kinds": [
+            "spirit"
+          ],
+          "family": [
+            "オーブ",
+            "連合"
+          ]
+        },
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB13-023-e1",
+          "then": {
+            "type": "placeCores",
+            "from": "void",
+            "to": "spirit",
+            "target": "self",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB13-023-e2",
+        "kind": "fieldEvent",
+        "event": "opponentHandAdded",
+        "levels": [
+          1,
+          2
+        ],
+        "turn": "opponent",
+        "byOpponentEffectOnly": true,
+        "optional": true,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-024",
+    "name": "シグー",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「ザフト」を持つコスト2以下のスピリットカード1枚を、コストを支払わずに召喚する。\n残ったカードは破棄する。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットは、コスト5以下の相手のスピリットとBPを比べ破壊されたとき、疲労状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "CB13-024-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "family": "ザフト",
+                "cost": {
+                  "max": 2
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-024-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "family": "ザフト",
+                "cost": {
+                  "max": 2
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-024-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "filter": {
+          "attackingOnly": true
+        },
+        "when": {
+          "byBattle": true,
+          "killerFilter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 5
+            }
+          }
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-025",
+    "name": "ゾノ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト",
+      "水中"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「ザフト」を持つコスト2以下のスピリットカード1枚を、コストを支払わずに召喚する。\n残ったカードは破棄する。\nLv2･Lv3『相手によるこのスピリットの破壊時』\n系統：「水中」を持つ自分のスピリットが2体以上いるとき、このスピリットは疲労状態でフィールドに残ることができる。",
+    "effects": [
+      {
+        "id": "CB13-025-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "family": "ザフト",
+                "cost": {
+                  "max": 2
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-025-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "pick": {
+                "cardType": "spirit",
+                "family": "ザフト",
+                "cost": {
+                  "max": 2
+                }
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-025-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "condition": {
+          "count": {
+            "ownFamily": "水中"
+          },
+          "atLeast": 2
+        },
+        "revived": {
+          "rested": true
+        },
+        "optional": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-026",
+    "name": "メビウスゼロ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "MA",
+      "連合"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 4000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の効果によって相手の手札が増えた後】\nこのバースト発動時に増えた相手のカード1枚につき、相手は、相手の手札1枚を破棄する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv2･Lv3\nフラッシュ『自分のアタックステップ』\nターンに1回、1コスト支払うことで、ブレイヴのコストを無視して、コスト3以下の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "CB13-026-e1",
+        "kind": "burst",
+        "event": "opponentHandAdded",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "opponent",
+              "count": 1,
+              "countCounter": "burstEventCount"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-026-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "oncePerTurn": true,
+        "cost": {
+          "reserveToTrash": 1
+        },
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "costIgnoringBraves": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-032",
+    "name": "ラゴゥ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/アタック時』\nターンに1回、自分のデッキを上から3枚オープンできる。\nその中の系統：「ザフト」を持つコスト3以上のスピリットカード1枚を手元に置き、系統：「MS」を持つカード名に「バクゥ」/「デュエル」/「バスター」を含むスピリットカードを、コストを支払わずに好きなだけ召喚する。\n残ったカードはデッキの下に戻す。\nLv2･Lv3『自分のアタックステップ』\n系統：「MS」を持つ自分の白のスピリットがアタックしている間、相手は効果でバトル/アタックステップを終了できない。",
+    "effects": [
+      {
+        "id": "CB13-032-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB13-032-e1",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "tegamoto",
+                "count": 1,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "ザフト",
+                  "cost": {
+                    "min": 3
+                  }
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "count": "all",
+                "upTo": true,
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "MS",
+                  "nameIncludes": [
+                    "バクゥ",
+                    "デュエル",
+                    "バスター"
+                  ]
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-032-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB13-032-e1",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 3
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "tegamoto",
+                "count": 1,
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "ザフト",
+                  "cost": {
+                    "min": 3
+                  }
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "summon",
+                "count": "all",
+                "upTo": true,
+                "pay": "free",
+                "pick": {
+                  "cardType": "spirit",
+                  "family": "MS",
+                  "nameIncludes": [
+                    "バクゥ",
+                    "デュエル",
+                    "バスター"
+                  ]
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "deckBottom",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-032-e2a",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "count": {
+            "ownSpirits": {
+              "attackingOnly": true,
+              "color": "white",
+              "family": "MS"
+            }
+          },
+          "atLeast": 1
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      },
+      {
+        "id": "CB13-032-e2b",
+        "kind": "globalConstraint",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "count": {
+            "ownSpirits": {
+              "attackingOnly": true,
+              "color": "white",
+              "family": "MS"
+            }
+          },
+          "atLeast": 1
+        },
+        "constraint": {
+          "type": "cantEndBattleByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-033",
+    "name": "ストライクルージュ",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "フラッシュ『相手のアタックステップ』\n手札にあるこのカードは2コスト支払って召喚できる。\nLv1･Lv2･Lv3『このスピリットの召喚時』\nこのスピリット以外の系統：「オーブ」/「パイロット」を持つ自分の白のスピリット/ブレイヴがあるとき、相手のアタックステップなら、このバトルが終了したとき、アタックステップを終了する。\nLv2･Lv3【PS装甲：コスト6以下】\nこのスピリットはコスト6以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB13-033-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "fixedCost": 2,
+        "payment": "normal"
+      },
+      {
+        "id": "CB13-033-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "allOf": [
+              {
+                "opponentAttackStepNow": true
+              },
+              {
+                "anyOf": [
+                  {
+                    "count": {
+                      "ownSpirits": {
+                        "excludeSelf": true,
+                        "color": "white",
+                        "family": [
+                          "オーブ",
+                          "パイロット"
+                        ]
+                      }
+                    },
+                    "atLeast": 1
+                  },
+                  {
+                    "count": {
+                      "ownBraves": {
+                        "color": "white",
+                        "family": [
+                          "オーブ",
+                          "パイロット"
+                        ]
+                      }
+                    },
+                    "atLeast": 1
+                  }
+                ]
+              }
+            ]
+          },
+          "then": {
+            "type": "endAttackStepAfterBattle"
+          }
+        }
+      },
+      {
+        "id": "CB13-033-e3",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          2,
+          3
+        ],
+        "sourceMaxCost": 6
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-034",
+    "name": "ゲイツ［クルーゼ専用機］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分の手元の系統：「ザフト」/「パイロット」を持つ白のスピリットカード/ブレイヴカード1枚を、コストを支払わずに召喚できる。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットは回復できる。\nLv3『このスピリットのアタック時』\n相手のバースト1つを破棄できる。",
+    "effects": [
+      {
+        "id": "CB13-034-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "dest": "summon",
+          "count": 1,
+          "pay": "free",
+          "optional": true,
+          "pick": {
+            "cardType": [
+              "spirit",
+              "brave"
+            ],
+            "color": "white",
+            "family": [
+              "ザフト",
+              "パイロット"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB13-034-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB13-034-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "CB13-034-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB13-034-e2",
+          "then": {
+            "type": "refresh",
+            "target": "self"
+          }
+        }
+      },
+      {
+        "id": "CB13-034-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "discard",
+          "from": "burst",
+          "side": "opponent",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-040",
+    "name": "AEUイナクト［デモカラー］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットが相手によってフィールドを離れるとき、自分はデッキから3枚ドローした後、手札2枚を破棄する。\nLv1･Lv2『このスピリットのアタック時』\n最もコストの高い相手のスピリット1体を指定してアタックする。",
+    "effects": [
+      {
+        "id": "CB13-040-e1",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDestroyed",
+        "levels": [
+          1,
+          2
+        ],
+        "selfOnly": true,
+        "byOpponentOnly": true,
+        "alsoOnVanishByOpponent": true,
+        "alsoOnReturnByOpponent": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 3
+            },
+            {
+              "type": "discard",
+              "from": "hand",
+              "side": "own",
+              "count": 2
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-040-e2",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "canDirectAttack",
+          "targetFilter": "any",
+          "targetHighestCost": true,
+          "mandatory": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-041",
+    "name": "ガンダムキュリオス［飛行形態］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【武力介入：コスト4(3)】『相手のアタックステップ』\n手札にあるこのカードは4(3)支払って召喚できる。\nLv1･Lv2『このスピリットの召喚時』\nコスト3以下の相手のスピリット1体を破壊する。\nさらに、【武力介入】で召喚していたとき、コスト5以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB13-041-e1",
+        "kind": "flashSummonFromHand",
+        "keyword": "buryokuKainyu",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "ownCost": {
+          "total": 4,
+          "reduction": [
+            "blue",
+            "blue",
+            "blue"
+          ]
+        },
+        "payment": "normal"
+      },
+      {
+        "id": "CB13-041-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "cost": {
+                  "max": 3
+                }
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "selfSummonedBy": "buryokuKainyu"
+              },
+              "then": {
+                "type": "destroy",
+                "count": 1,
+                "filter": {
+                  "kinds": [
+                    "spirit"
+                  ],
+                  "cost": {
+                    "max": 5
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-042",
+    "name": "サーシェス専用AEUイナクトカスタム［モラリア開発実験型］",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nこのスピリットは、カード名：「アリー・アル・サーシェス」の合体条件を無視して合体できる。\nLv1･Lv2『自分のメインステップ』\n自分の手札にあるカード名：「アリー・アル・サーシェス」を召喚するとき、その軽減すべてを満たしたものとして扱う。\nLv2『このスピリットのアタック時』\nコスト3以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB13-042-e1",
+        "kind": "constraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "ignoreBraveCondition",
+          "braveName": "アリー・アル・サーシェス"
+        }
+      },
+      {
+        "id": "CB13-042-e2",
+        "kind": "reductionFill",
+        "scope": "full",
+        "levels": [
+          1,
+          2
+        ],
+        "from": "hand",
+        "phaseTurn": {
+          "phase": "main",
+          "turn": "own"
+        },
+        "on": [
+          "summon"
+        ],
+        "pick": {
+          "name": "アリー・アル・サーシェス"
+        }
+      },
+      {
+        "id": "CB13-042-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "cost": {
+              "max": 3
+            }
+          }
+        }
+      }
+    ]
+  }
+]

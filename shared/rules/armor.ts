@@ -246,7 +246,7 @@ export function hasCostArmorAgainst(
     board: Board,
     instPid: PlayerId,
     inst: CardInstance,
-    keyword: "psArmor" | "danmaku",
+    keyword: "psArmor" | "vpsArmor" | "danmaku",
     sourceCosts: number[] | undefined,
     pierce?: Pierce,
 ): boolean {
@@ -364,15 +364,87 @@ export function hasBraveImmuneAgainst(inst: CardInstance, sourceColors: Color[] 
     return false
 }
 
-const ALL_ARMOR_CHECK_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+// 【TP装甲：Lv＊】（CB13。Q1362〜Q1364）。指定Lvの相手のスピリットの効果だけを受けない。
+// 呼び出し側（boardResistanceAgainstOne）で発生源の現在Lv（resolveSourceSpiritLevel）を渡す
+export function hasTpArmorAgainst(
+    board: Board,
+    instPid: PlayerId,
+    inst: CardInstance,
+    sourceLevel: number | undefined,
+    pierce?: Pierce,
+): boolean {
+    if (sourceLevel === undefined) return false
+    if (instEffectsSuppressed(inst)) return false
+    const level = currentLevel(inst).level
+    const matchesLv = (levels: readonly number[] | undefined): boolean => levels !== undefined && levels.includes(sourceLevel)
+    if (!pierces(pierce, "tpArmor", card(inst.cardId).type)) {
+        const staticEntry = card(inst.cardId).effects.find(
+            (e) =>
+                e.kind === "keyword" &&
+                e.keyword === "tpArmor" &&
+                effectActiveOnBoard(board, instPid, inst, e, level) &&
+                matchesLv(e.sourceLevels),
+        )
+        if (staticEntry) {
+            noteCoverage(staticEntry, "keyword")
+            return true
+        }
+    }
+    if (
+        hasSourceTypePierce(pierce)
+            ? timedRecordsOn(board, inst, false, (r) => r.content.some((c) => c.type === "keyword")).some(
+                  (r) => !pierces(pierce, "tpArmor", r.sourceType) && r.content.some((c) => c.type === "keyword" && c.keyword === "tpArmor" && matchesLv(c.sourceLevels)),
+              )
+            : timedKeywords(board, inst).some((k) => k.keyword === "tpArmor" && matchesLv(k.sourceLevels))
+    ) {
+        return true
+    }
+    if (!pierces(pierce, "tpArmor", card(inst.cardId).type)) {
+        for (const brave of bravesOf(board.players[instPid], inst)) {
+            const braveLevel = currentLevel(brave).level
+            for (const effect of card(brave.cardId).effects) {
+                if (effect.kind !== "keyword" || effect.keyword !== "tpArmor") continue
+                if (!entryActive(board, instPid, brave, effect, braveLevel, inst)) continue
+                if (!matchesLv(effect.sourceLevels)) continue
+                noteCoverage(effect, "keyword")
+                return true
+            }
+        }
+    }
+    const instIsNexus = card(inst.cardId).type === "nexus"
+    if (!instIsNexus) {
+        const instIsUlt = board.players[instPid].field.ultimates.includes(inst)
+        for (const source of effectSources(board, instPid)) {
+            if (pierces(pierce, "tpArmor", card(source.cardId).type)) continue
+            const sLevel = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "keywordGrant" || effect.keyword !== "tpArmor") continue
+                if (instIsUlt && !effect.filter?.kinds?.includes("ultimate")) continue
+                if (!instIsUlt && effect.filter?.kinds !== undefined && !effect.filter.kinds.includes("spirit")) continue
+                if (!entryActive(board, instPid, source, effect, sLevel)) continue
+                if (!keywordGrantTargetMatches(board, instPid, source, effect, inst)) continue
+                if (!matchesLv(effect.sourceLevels)) continue
+                noteCoverage(effect, "keywordGrant")
+                return true
+            }
+        }
+    }
+    return false
+}
 
-// 効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】）を持っているか（G45-4・BS45-027）
+const ALL_ARMOR_CHECK_COLORS: Color[] = ["red", "purple", "green", "white", "yellow", "blue"]
+const ALL_TP_ARMOR_CHECK_LEVELS: readonly number[] = [1, 2, 3, 4, 5]
+
+// 効果名に「装甲」を含む効果（【装甲】【重装甲】【超装甲】【超重装甲】【PS装甲】【VPS装甲】【TP装甲】）を持っているか（G45-4・BS45-027）
 export function hasArmorNamedEffect(board: Board, inst: CardInstance): boolean {
+    const pid = battlerOwnerOf(board, inst)
     return (
         hasArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
         hasHeavyArmorAgainst(inst, ALL_ARMOR_CHECK_COLORS, board) ||
         hasSuperArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
         hasSuperHeavyArmorAgainst(board, inst, ALL_ARMOR_CHECK_COLORS) ||
-        hasCostArmorAgainst(board, battlerOwnerOf(board, inst), inst, "psArmor", [0])
+        hasCostArmorAgainst(board, pid, inst, "psArmor", [0]) ||
+        hasCostArmorAgainst(board, pid, inst, "vpsArmor", [0]) ||
+        ALL_TP_ARMOR_CHECK_LEVELS.some((lv) => hasTpArmorAgainst(board, pid, inst, lv))
     )
 }

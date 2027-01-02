@@ -26,6 +26,7 @@ function ignoreCoversBrave(c: Extract<ConstraintDef, { type: "ignoreBraveConditi
         (c.braveOnlyColor === undefined || (brave.colors.length === 1 && brave.colors[0] === c.braveOnlyColor)) &&
         (c.braveSagaOnly !== true || isSagaBrave(braveCardId)) &&
         (c.braveFamily === undefined || [c.braveFamily].flat().some((f) => brave.family.includes(f))) &&
-        (c.braveSymbolless !== true || brave.symbol.length === 0)
+        (c.braveSymbolless !== true || brave.symbol.length === 0) &&
+        (c.braveName === undefined || brave.name === c.braveName)
     )
 }

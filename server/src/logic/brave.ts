@@ -17,6 +17,7 @@ import { braveCombineCandidates } from "../../../shared/summon"
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
+import { ownBraveDestroyedByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveAction } from "./EffectModules"
 
 import {
@@ -383,7 +384,10 @@ export function collectBraveDestroyItems(state: GameState, ownerPid: PlayerId, b
     if (subject) {
         const ctx = subject.waiting?.kind === "destroy" ? subject.waiting.context : undefined
         const byOpponentEffect = ctx?.sourcePid !== undefined && ctx.sourcePid !== ownerPid && ctx.battle === undefined && ctx.bpCompare !== true
-        fireFieldEventTriggers(state, ownerPid, "ownBraveOnlyDestroyed", { pid: ownerPid, inst: subject }, instColors(subject), undefined, undefined, { byOpponentEffect }, undefined, undefined, undefined, undefined, items)
+        const extra = leftByOpponent(ownerPid, ctx)
+            ? ownBraveDestroyedByOpponentHandItems(state, ownerPid, braves, subject.waiting?.kind === "destroy" ? subject.waiting.event : subject.instanceId)
+            : undefined
+        fireFieldEventTriggers(state, ownerPid, "ownBraveOnlyDestroyed", { pid: ownerPid, inst: subject }, instColors(subject), undefined, undefined, { byOpponentEffect }, undefined, extra, undefined, undefined, items)
     }
 }
 

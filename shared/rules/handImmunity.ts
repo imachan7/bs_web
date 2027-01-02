@@ -5,7 +5,7 @@ import { noteCoverage } from "../coverage"
 import type { CardType, PlayerId } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { currentLevel, effectSources } from "./level"
+import { cardMatchesSummonPick, currentLevel, effectSources } from "./level"
 import { entryActive } from "./effectStop"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
 import { matchesPick } from "./cardPick"
@@ -91,6 +91,7 @@ export function opponentCantUseHandCardsActive(board: Board, pid: PlayerId, card
             if (!entryActive(board, opp, source, effect, level)) continue
             if (effect.phase !== undefined && board.phase !== effect.phase) continue
             if (effect.turn !== undefined && effect.turn !== "both" && (effect.turn === "own") !== (board.turnPlayer === opp)) continue
+            if (effect.constraint.pick !== undefined && !cardMatchesSummonPick(card(cardId), effect.constraint.pick, board, pid)) continue
             if (handIgnoresBan(board, pid, true, opp, card(source.cardId).type, cardId)) continue
             noteCoverage(effect, "globalConstraint")
             return true

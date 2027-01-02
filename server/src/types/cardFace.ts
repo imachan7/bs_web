@@ -20,6 +20,7 @@ export type UnsealWhen =
 // すべての欄を必須にし、省略時の既定値は作らない。絞り込みは既存の ResolvedTargetFilter / CardPick を使う。
 export type RebirthWhen =
     | { on: "selfAttacks"; condition: AuraCondition | null }
+    | { on: "selfBlocks" } // CB13-046(A)・047(A)：このスピリットがブロックしたとき
     | { on: "ownAttacks"; kind: "spirit"; filter: ResolvedTargetFilter }
     | { on: "ownAttacks"; kind: "grandwalker"; name: string }
     | { on: "lifeReduced"; side: "own" | "opponent" | "both" }
@@ -37,7 +38,8 @@ export type RebirthWhen =
     | { on: "opponentDeckDiscarded" } // 自分のアタックステップで相手のデッキから破棄/除外
     | { on: "selfBattleEnd" }
     | { on: "selfBlockedBy"; minCores: number }
-    | { on: "flashTiming" } // お互いのアタックステップのフラッシュタイミング
+    | { on: "flashTiming"; turn: "own" | "both"; condition: { anyFieldSpiritMinSymbols: number } | null } // アタックステップのフラッシュタイミング（turn:"own"＝自分のアタックステップのみ、condition＝シンボルN以上のスピリットがいる等。C13A-2）
+    | { on: "opponentSpiritAttacksOrBlocks" } // C13A-2（CB13-027(A)）：相手のスピリットがアタック/ブロックしたとき
     | { on: "ownCoresReached"; count: 3 | 4 } // 創界石ネクサス上のコアが指定個以上になったとき（TENSEI_LATTER.md §1）
     | { on: "selfMagicDestroysOpponent"; kinds: ("spirit" | "ultimate")[] } // 使用中のこのマジックの効果で相手のスピリット/アルティメットを破壊したとき（TENSEI_LATTER.md §2・BS54-TX04・Q25788〜Q25792）
     | { on: "hadouSucceeded" } // 【覇導】の効果で条件を満たしたとき（TENSEI_LATTER.md §3。相手の「場に残す」「手札に戻す」「回復する」等で打ち消しても成り立つ：Q25749・Q25755・Q25761・Q25768・Q25775）
@@ -60,17 +62,20 @@ export type RebirthPay =
     | { type: "excludeOwnTrash"; pick: CardPick; count: number } // 自分のトラッシュの条件に合うカードN枚を除外する（BS52-046）
     | { type: "opponentLifeIfSymbolColors"; minColors: number } // 自分のシンボルがN色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01）
 
-export interface RebirthDef {
-    name: "転醒" | "六天転醒" // 《零転醒》などは、その弾を入れるときに足す
+interface RebirthDefBase {
     levels: [number, ...number[]] | null // マジック等のレベルを持たないカードは null
-    countMax: 3 | 5
     when: [RebirthWhen, ...RebirthWhen[]] // 決まった出来事の一覧から選ぶ。自由な条件は書けない
     cores: RebirthCores
     pay: RebirthPay | null // 払うものがある3枚だけ。無いときも null と書く
     refreshOnFlip?: true // F55C-8（BS55-TX03(A)）：1回回復してから裏返す（重疲労なら疲労状態になる）
 }
 
+// 通常の《転醒》《六天転醒》は countMax: 3 | 5 のみ、《零転醒》（CB13）は countMax: 0 のみ（TENSEI_CB.md §1）
+export type RebirthDef =
+    | (RebirthDefBase & { name: "転醒" | "六天転醒"; countMax: 3 | 5 })
+    | (RebirthDefBase & { name: "零転醒"; countMax: 0 })
+
 export type Face =
     | { face?: undefined; backFace?: never; frontFace?: never; rebirth?: never; countOnFlip?: never } // 普通のカード
     | { face: "front"; backFace: string; rebirth: [RebirthDef, ...RebirthDef[]]; frontFace?: never; countOnFlip?: never }
-    | { face: "back"; frontFace: string; countOnFlip: 1; backFace?: never; rebirth?: never }
+    | { face: "back"; frontFace: string; countOnFlip: 0 | 1; backFace?: never; rebirth?: never }

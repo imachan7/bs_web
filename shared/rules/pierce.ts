@@ -2,10 +2,10 @@
 import type { CardType } from "../../server/src/type"
 import type { Keyword } from "../keywords"
 
-export type ArmorName = Extract<Keyword, "armor" | "heavyArmor" | "superArmor" | "superHeavyArmor" | "psArmor" | "danmaku">
+export type ArmorName = Extract<Keyword, "armor" | "heavyArmor" | "superArmor" | "superHeavyArmor" | "psArmor" | "vpsArmor" | "tpArmor" | "danmaku">
 
 // 効果名に「装甲」を含む耐性のすべて（【弾幕】は「装甲」を含まないため入れない）
-export const ALL_ARMOR_NAMES: ArmorName[] = ["armor", "heavyArmor", "superArmor", "superHeavyArmor", "psArmor"]
+export const ALL_ARMOR_NAMES: ArmorName[] = ["armor", "heavyArmor", "superArmor", "superHeavyArmor", "psArmor", "vpsArmor", "tpArmor"]
 
 // 名前で挙げた耐性だけが防げる（空なら何でも貫く）／名前で挙げた耐性だけを貫く／
 // 指定カード種別の効果による耐性・防ぎだけを貫く（F53A-8：BS53-044B・054・063・XX02「相手のアルティメットの効果では防げない」）／

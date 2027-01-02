@@ -13,6 +13,7 @@ import type {
     CardData,
     CardInstance,
     CardType,
+    EffectDef,
     Color,
     Keyword,
     LevelDef,
@@ -655,6 +656,8 @@ function nexusTimedDisabled(board: Board, pid: PlayerId, nexus: CardInstance | u
     }
 }
 
+const checkingNexusDisabledEffects = new Set<EffectDef>()
+
 export function nexusEffectsDisabledFor(
     board: Board,
     pid: PlayerId,
@@ -679,20 +682,31 @@ export function nexusEffectsDisabledFor(
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "nexusEffectsDisabled") continue
             if (effect.target !== "opponentAll" && effect.target !== "bothAll") continue
-            if (effect.lentOnly && !isVirtualSource(source)) continue
-            if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === oppPid)) continue
-            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, oppPid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
-            if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
-            if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
-            if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
-            if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
-            if (effect.phase !== undefined && effect.phase !== board.phase) continue
-            if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
-            if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, nexus, card(source.cardId).type)) continue
-            if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, true)) continue
-            noteCoverage(effect, "nexusEffectsDisabled")
-            return true
+            if (checkingNexusDisabledEffects.has(effect)) continue
+            checkingNexusDisabledEffects.add(effect)
+            try {
+                if (effect.lentOnly && !isVirtualSource(source)) continue
+                if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
+                if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === oppPid)) continue
+                if (effect.condition !== undefined) {
+                    if (typeof effect.condition === "object" && "ownFieldOnlyColor" in effect.condition) {
+                        if (!ownFieldOnlyColor(board, oppPid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+                    } else if (typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
+                        if (!selfHasSoulCore(board, source)) continue
+                    } else if (!checkAuraCondition(board, oppPid, effect.condition, source)) continue
+                }
+                if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
+                if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
+                if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.coresBelowOpponentUnderCards && (!nexus || (nexus.coresOverride ?? nexus.cores) >= battlers(board.players[pid]).reduce((n, b) => n + (b.underCards?.length ?? b.underCount ?? 0), 0))) continue
+                if (nexus !== undefined && nexusImmuneToOpponentEffect(board, pid, nexus, card(source.cardId).type)) continue
+                if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, true)) continue
+                noteCoverage(effect, "nexusEffectsDisabled")
+                return true
+            } finally {
+                checkingNexusDisabledEffects.delete(effect)
+            }
         }
     }
     // target:"bothAll" は**自分の**ネクサスも止める（BS15-034：白しかない間、両陣営のネクサス効果が発揮されない）
@@ -708,18 +722,29 @@ export function nexusEffectsDisabledFor(
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "nexusEffectsDisabled") continue
             if (effect.target !== "bothAll") continue
-            if (effect.lentOnly && !isVirtualSource(source)) continue
-            if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
-            if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, false)) continue
-            if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
-            if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
-            if (effect.phase !== undefined && effect.phase !== board.phase) continue
-            if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
-            if (effect.condition !== undefined && "ownFieldOnlyColor" in effect.condition && !ownFieldOnlyColor(board, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
-            if (effect.condition !== undefined && "selfHasSoulCore" in effect.condition && !selfHasSoulCore(board, source)) continue
-            if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
-            noteCoverage(effect, "nexusEffectsDisabled")
-            return true
+            if (checkingNexusDisabledEffects.has(effect)) continue
+            checkingNexusDisabledEffects.add(effect)
+            try {
+                if (effect.lentOnly && !isVirtualSource(source)) continue
+                if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
+                if (nexus !== undefined && nexusSelfImmuneTo(board, nexus, source, false)) continue
+                if (effect.targetLevels && (!nexus || !effect.targetLevels.includes(currentLevel(nexus).level))) continue
+                if (effect.targetEffectLevels && (!entry || (entry.levels !== null && !entry.levels.some((l) => effect.targetEffectLevels!.includes(l))))) continue
+                if (effect.phase !== undefined && effect.phase !== board.phase) continue
+                if (effect.turn !== undefined && (effect.turn === "own") !== (board.turnPlayer === pid)) continue
+                if (effect.condition !== undefined) {
+                    if (typeof effect.condition === "object" && "ownFieldOnlyColor" in effect.condition) {
+                        if (!ownFieldOnlyColor(board, pid, effect.condition.ownFieldOnlyColor, effect.condition.spiritsOnly)) continue
+                    } else if (typeof effect.condition === "object" && "selfHasSoulCore" in effect.condition) {
+                        if (!selfHasSoulCore(board, source)) continue
+                    } else if (!checkAuraCondition(board, pid, effect.condition, source)) continue
+                }
+                if (effect.filter !== undefined && (!nexus || !matchesTarget(board, pid, nexus, effect.filter, source.instanceId))) continue
+                noteCoverage(effect, "nexusEffectsDisabled")
+                return true
+            } finally {
+                checkingNexusDisabledEffects.delete(effect)
+            }
         }
     }
     return false

@@ -96,6 +96,7 @@ export interface CardInstance {
     timedBpSet?: { amount: number; priorAuras: { instanceId: string; effectId: string }[]; priorBraveIds: string[] } // 期間つき効果の一覧（bpSet）から作り直す写し
     timedSymbolsOverride?: Color[] // このバトルの間「シンボルを◯色◯つとして扱う」（一覧 timedEffects から refreshLevelAsOverrides だけが作り直す写し。直接書かない）
     timedUltimateSymbolCount?: number // 究極シンボルだけをこの数に固定する（symbolSet scope:"ultimate"。refreshLevelAsOverrides だけが作り直す写し。直接書かない）
+    summonPreludeUsedTurn?: Record<string, number> // 場の summonPrelude（onceScope:"instance"）の効果IDごと使用ターン（C13B-9・CB13-070：Q23847）
     negatedOpponentContinuous?: { turn: number; keys: string[] } // N10（BSC23-034-2）：無効化した時点で発揮されていた相手の継続効果（発生源instanceId:effectId）の記録。そのターン中だけその個体への適用を止める。continuousNegatedFor が読む
     linedUpUntilAttackEnd?: true // N9（BSC23-030-2・032-2）：マイユニットで並べられた側の印。lineUp が立て、そのアタックの終わり（clearBattle）で消える。condition {selfLinedUp:true} が読む
     combinedAttackRepeated?: true // fireAgain 用。1回の合体アタックで「もう1度」は1つの効果にだけ使える（Q4332）。onAttack の誘発を集めるたびに外す

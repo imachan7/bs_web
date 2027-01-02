@@ -16,6 +16,7 @@ const GATE_TYPES = new Set([
     "magicNegate",
     "castKourinOriginMagic", // kourinOriginMagic.ts が破棄する煌臨元マジックの選択（「発揮しない」含む）を対話では必ず出す（BS43-057-3）
     "reduceCoresToTotal", // reduceCoresToTotal.ts が代価の事前判定＋対象変更確認→代価支払いを通す（CB10-XX01・Q13967）
+    "payUpToCostTiers", // payUpToCostTiers.ts が支払うコストの確認を対話で必ず出す（C13B-16・CB13-X05）
 ])
 // EffectDef の kind
 const GATE_KINDS = new Set([
@@ -69,10 +70,12 @@ const GATE_PARAMS = ["payCost", "costDestroyOwnSpiritSameCost", "costSkipCoreSte
 
 // 確認を出さないのが正しいもの・「ことで」がコストの意味でないもの
 const VERIFIED: Record<string, string> = {
+    "CB13-053": "1つ目の「召喚することで」はバーストの発動が確認になり、summon（from: burst）の then が召喚できたときだけ続く。2つ目（手札に戻すことで召喚）は pay",
     "P19-17": "「ことで」は onMilledFromDeck の payGrandwalkerCore（PR19-1）。神託で置かれた直後に「コア1個をボイドに置いて手札に加えるか」を対話では必ず聞き、断ればトラッシュに残る（zones/mill.ts）",
     "BS52-X03": "「ことで」は【絶対音速】（flashSummonFromHand payment:normalWithSoulCore）の召喚コストに[ソウルコア]を含める条件で、プレイヤーが手札の使い方と支払いシートで選ぶ（F5253-22・Q8263）",
     "BS54-X06": "「ことで」は flashSummonFromHand の trashExcludeCostMod（0〜4枚トラッシュから除外してコスト-1）で、プレイヤーがフラッシュ召喚の除外選択画面で0〜4枚を選び、払えない選び方は検証で弾いて除外しない（F54C-10・Q8556）",
     "BS54-057": "「ことで」は flashSummonFromHand（payment: returnOwnSpiritToHand）の自分の青1色の転醒後スピリット1体を手札に戻す条件で、プレイヤーが手札の使い方から戻すスピリットを選んで召喚する（F54C-2・Q8536・Q8537）",
+    "CB13-031": "1つ目の「ことで」は flashSummonFromHand（payment: freeExhaustOwnNexus）の系統：「母艦」を持つ自分の白のネクサス1つを疲労させる条件で、プレイヤーが手札の使い方から疲労させるネクサスを選んで無償召喚する（C13A-8）。2つ目の「ことで」は then の pay（discard 1）で関門を通る",
     "BS44-X07": "「ことで」は【神技：2】の中。【神技】はまだ作っていない（card-notes.json に未実装と書いてある）。作ったらこの行を消す",
     "BS42-060": "「ことで」は煌臨時・アタック時の moveKourinOrigin（optional:true。トラッシュの天霊を煌臨元カードとして追加するか対話では必ず聞き、断ればブロック不可は付かない）。pay の moveKourinOrigin は煌臨元から動かす形専用で、追加する形は sequence＋if lastMoved で書く",
     "BS31-088": "2つ目の「ことで」は trashSummonGrant（トラッシュからの召喚の付与）で、払うかは summonFromTrash アクションを選んだ時点で決まる（F8。#1138）",

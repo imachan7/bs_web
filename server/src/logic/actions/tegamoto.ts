@@ -339,10 +339,15 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
             return
         }
         const pool = oppPlayer.hand.map((_, i) => i)
+        const isAll = action.count === "all"
         const picked: number[] = []
-        for (let i = 0; i < action.count && pool.length > 0; i++) {
-            const k = Math.floor(Math.random() * pool.length)
-            picked.push(pool.splice(k, 1)[0]!)
+        if (isAll) {
+            picked.push(...pool)
+        } else {
+            for (let i = 0; i < action.count && pool.length > 0; i++) {
+                const k = Math.floor(Math.random() * pool.length)
+                picked.push(pool.splice(k, 1)[0]!)
+            }
         }
         const movedIds: string[] = []
         const revealedImmune: string[] = []
@@ -366,7 +371,8 @@ const toTegamotoHandler: ActionHandler<"toTegamoto"> = (ctx, action) => {
             if (revealedImmune.length === 0) log(state, `${sourceName}：相手の手札がなかった。`)
             return
         }
-        log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${oppPlayer.name}の手元に置いた。`)
+        if (isAll) emitEvent(state, { type: "reveal", pid: opp, cardIds: [...movedIds] })
+        log(state, `${sourceName}：${oppPlayer.name}の手札「${movedIds.map((id) => getCard(id).name).join("、")}」を${isAll ? "オープンして" : ""}${oppPlayer.name}の手元に置いた。`)
         queueHandReduced(state, opp, movedIds.length)
         notifyHandPlacedToTegamotoByEffect(state, opp, movedIds, owner, ctx.srcInstanceId, { sourceCardId: ctx.sourceCardId, sourceType: ctx.srcType })
         return

@@ -142,7 +142,7 @@ function canSummonKagemusha(state: GameState, holder: PlayerId, cardId: string):
 
 // ids の中に、この【影武者】の includes 条件（例：ソウルコアが置かれている自分のスピリット）または場の緩和条件を満たす自分のスピリットが含まれるか
 function kagemushaIncludesMatch(state: GameState, holder: PlayerId, srcType: CardType | undefined, ids: string[], effect: RedirectEffect, srcExtraTypes?: CardType[]): boolean {
-    if (effect.to === "summonedAndRedesignate") return false // コア除去の指定し直しは coreRemoveRedirect.ts が扱う（BS47-033）
+    if (effect.to === "summonedAndRedesignate" || effect.to === "chosenOwnOtherThanSummoned") return false // コア除去の指定し直しは coreRemoveRedirect.ts、手札召喚＋他1体への付け替えは targetProtectSummon.ts が扱う
     if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) return false
     if (effect.phase !== undefined && state.phase !== effect.phase) return false
     if (!effectSourceTypeMatches(effect.sourceTypes as never, srcType, srcExtraTypes)) return false

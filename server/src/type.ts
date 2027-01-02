@@ -523,6 +523,8 @@ export interface BattleState {
     // event:"ownLifeDamaged"のバースト発動時、GameState.burstEventLifeDamagerIdへ引き継ぐ材料（BS16バッチ0：080用の器）
     // BS20-072 Lv2（attackEffectsToll）の支払い確認をこのアタックで済ませたか。確認→応答→resolveAttackDeclared のやり直しの間に二度聞かないための印
     attackEffectsTollAsked?: true
+    // C13B-11（CB13-076）：相手スピリットアタック時の手札マジック割り込み使用（opponentSpiritAttacked）をこのアタックで済ませたか
+    opponentSpiritAttackedMagicAsked?: true
     // アタック宣言時点で確定した相手アタック誘発召喚（opponentBattlerAttacked）の候補。
     // 【粉砕】や「ただちに」バーストで手札／トラッシュへ来た札を入れないため宣言時点で写す（Q8053・S10）
     opponentAttackSummonCandidates?: { pid: PlayerId; cardId: string; effectId: string; zone: "hand" | "trash"; occurrence: number }[]
