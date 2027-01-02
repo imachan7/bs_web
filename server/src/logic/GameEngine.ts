@@ -176,6 +176,9 @@ function settleAfterResolution(state: GameState): void {
     endBattleIfAttackerLeftField(state)
     // 破壊後バースト：破壊の確定・ブレイヴの残す/残さない・【光芒】等まですべて決着した地点で発火（TIMING_CHART.md ＞６）
     if (!state.pendingChoice) fireQueuedDestroyBursts(state)
+    // アタックしていたスピリットがいなくなってバトルが終わったときは、冒頭の確認では間に合わない。ここでもう一度
+    // 「このバトルが終了したとき、アタックステップを終了する」を見る（2027-01-02 ユーザー報告。ラグナ・セイヴァー、サイレントウォール）
+    if (!state.pendingChoice && state.resumeStack.length === 0) forceEndTurnIfFlagged(state)
     // バーストの確認が済んでいれば、指定アタックのブロックを確定する
     settleDirectedAttack(state)
 }
