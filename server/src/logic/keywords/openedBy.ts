@@ -4,6 +4,7 @@
 // キーワードの召喚の選択（moveCards summonedBy が keyword と一致するとき。option・costAs）だけ。
 // どのキーワードで開いたかは action（revealOpen.keyword / moveCards.summonedBy）で運ぶ
 import { noteCoverage } from "../../../../shared/coverage"
+import { zoneCardCostAs } from "../../../../shared/cost"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { checkAuraCondition } from "../../../../shared/rules/bp"
 import { matchesPick } from "../../../../shared/rules/cardPick"
@@ -220,7 +221,8 @@ export function keywordRevealCost(state: GameState, cardId: string, keyword: Key
             return effect.cost
         }
     }
-    return undefined
+    // C16A-13（CB16-025-1）：デッキからオープンされている間だけのコスト扱い（costMod zones:["revealed"]）も同じ判定で読む
+    return zoneCardCostAs(state, ctx.zonePid, getCard(cardId), "revealed")
 }
 
 // F31-4：発生源自身の【フレンド】のコスト条件の差し替え（BSC31-019-2）。
@@ -587,6 +589,10 @@ export function stepAnyDeckOpenToHand(
                 item.cardId,
             )
             added.push({ pid: item.pid, cardId: item.cardId })
+            if (thenAction !== undefined) {
+                if (state.pendingChoice) return { moved: true, pendingThen: { pid: item.pid, cardId: item.cardId, action: thenAction } }
+                resolveAction(state, item.pid, null, thenAction, undefined, card.colors, card.type, undefined, undefined, item.cardId)
+            }
             return { moved: true }
         }
         if (dest === "placeNexus") {

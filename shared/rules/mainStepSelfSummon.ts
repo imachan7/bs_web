@@ -22,7 +22,7 @@ export function activeMainStepSelfSummon(
     const me = board.players[pid]
     for (const e of c.effects) {
         if (e.kind !== "mainStepSelfSummon" || !e.zones.includes(zone)) continue
-        if (me.onceByNameUsed?.[c.name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) continue
+        if (e.oncePerTurn && me.onceByNameUsed?.[c.name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) continue
         if (!checkAuraCondition(board, pid, e.condition)) continue
         return e
     }

@@ -27,6 +27,14 @@ export function lastLeftCostOf(state: GameState, cardId: string, scope: string =
     return state.lastLeftCosts?.[scope]?.[cardId]
 }
 
+export function recordLeftBp(state: GameState, cardId: string, bp: number, scope: string = currentRecordScope(state)): void {
+    state.lastLeftBps = { ...(state.lastLeftBps ?? {}), [scope]: { ...(state.lastLeftBps?.[scope] ?? {}), [cardId]: bp } }
+}
+
+export function lastLeftBpOf(state: GameState, cardId: string, scope: string = currentRecordScope(state)): number | undefined {
+    return state.lastLeftBps?.[scope]?.[cardId]
+}
+
 export function recordLeftCombined(state: GameState, combined: boolean, scope: string = currentRecordScope(state)): void {
     state.lastLeftCombined = { ...(state.lastLeftCombined ?? {}), [scope]: combined }
 }
@@ -289,6 +297,7 @@ export function clearEffectRecords(state: GameState): void {
     delete state.recordScope
     delete state.waitingEvent
     delete state.lastLeftCosts
+    delete state.lastLeftBps
     delete state.lastLeftCombined
     // 解決順の確認を挟んで再開スタックから解決した効果は、読み終えた不発の目印を消す所を通らない
     delete state.effectFizzled

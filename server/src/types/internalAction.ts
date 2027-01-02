@@ -105,8 +105,8 @@ export type InternalAction =
  | { type: "resolveBurstSetSummon"; pid: PlayerId; cardId: string; effectId: string } // **内部専用**。宣言済みのセット中カード自身の召喚（burstSetSummonOnAttack。SD46-005-1）をアタック時効果の列の1項目として解決する。解決時にセット中かを引き直す（logic/burstSetSummon.ts）
  | { type: "resolveHandKourin"; pid: PlayerId; cardId: string; effectId: string; targetInstanceId?: string; mode: KourinMode; flashTaxPaid?: true } // **内部専用**。kind:"kourinFromHandOnEvent"（BS42-X03-2）で手札の《煌臨》カード1枚分を解決する。任意確認の答えが ctx.chosenOption に入る。targetInstanceId 省略＝重ねる先を持ち主が選ぶ（BS43-019-2）
  | { type: "resolveHandSwapOnEvent"; pid: PlayerId; event: "ownSpiritAttackOrBlock"; targetInstanceId: string } // **内部専用**。kind:"handSwapOnEvent"（【換装】）で宣言したスピリットと手札のカードの入れ替えを確認・解決する（logic/keywords/kansou.ts）
- | { type: "resolveKansouBeforeReturn"; pid: PlayerId; targetInstanceId: string; handCardId: string; handEffectId: string } // **内部専用**。C13A-7（CB13-030(B)・Q14158）：【換装】で手札に戻る前の割り込み効果（「転醒時効果1つを発揮できる」）の確認と発揮（logic/keywords/kansou.ts）
- | { type: "completeHandSwapOnEvent"; pid: PlayerId; targetInstanceId: string; handCardId: string; handEffectId: string } // **内部専用**。C13A-7：【換装】の戻る前割り込み解決後に、手札との入れ替え本体を実行する（logic/keywords/kansou.ts）
+ | { type: "resolveKansouBeforeReturn"; pid: PlayerId; targetInstanceId: string; handCardId: string; handEffectId: string; swapKind?: "onEvent" | "withField"; handIndex?: number } // **内部専用**。C13A-7（CB13-030(B)・Q14158）／C16A-15（CB16-031・Q14602）：【換装】で手札に戻る前の割り込み効果（転醒時効果・召喚時効果）の確認と発揮（logic/keywords/kansou.ts）
+ | { type: "completeHandSwapOnEvent"; pid: PlayerId; targetInstanceId: string; handCardId: string; handEffectId: string; swapKind?: "onEvent" | "withField"; handIndex?: number } // **内部専用**。C13A-7／C16A-15：【換装】の戻る前割り込み解決後に、手札との入れ替え本体を実行する（logic/keywords/kansou.ts）
  | { type: "resolveHandFreeMagic"; pid: PlayerId; cardId: string; effectId: string; flashTaxPaid?: true } // **内部専用**。kind:"freeMagicFromHandOnEvent"（BS43-090-1）で手札のマジック1枚分を解決する。任意確認の答えが ctx.chosenOption に入る
  | { type: "resolveHadouMagic"; pid: PlayerId; cardId: string; effectId: string; flashTaxPaid?: true } // **内部専用**。kind:"hadou"（BS55-TCP04〜TCP09・TENSEI_LATTER.md §3）で手札の【覇導】マジック1枚分を解決する。任意確認の答えが ctx.chosenOption に入る
  | { type: "finishHadouInternal"; pid: PlayerId; cardId: string; effectId: string; magicUseId: string } // **内部専用**。【覇導】の効果の後に条件を判定し、満たしていれば転醒（hadouSucceeded）へ進む
@@ -119,6 +119,7 @@ export type InternalAction =
  | { type: "summonSequence"; takeover?: SummonEffectRef; byFushi?: true; byBurst?: true; triggerOnly?: true; tail?: SummonTail; paidWithSoulCore?: true; soulCoreTrashed?: true; bySokuAction?: true; flashSummonEffectId?: string; paidOriginalCost?: true; paidCost?: true; oppFreeSummonChecked?: true; summonActorPid?: PlayerId; summonPaid?: true; summonPaidZero?: true; summonBurst?: true; summonGroupId?: string; forbidOpponentBurst?: true; oracleHandled?: true; fromHand?: true; exhaust?: import("../../../shared/rules/summonMode").SummonExhaustAnswer } // oracleHandled＝《神託》は同時召喚のまとまりが1回だけ受け持つ（Q627）。exhaust＝疲労状態で召喚するかの答え（省略＝未確認。ふつうの召喚は doSummon が答えを持たせる）。byFushi＝【不死】による召喚として「自分のスピリットが召喚されたとき」を発火する（fieldEvent.fushiSummonOnlyの判定に使う）。**内部専用**：【転召】の対象選択で中断したとき、GameEngineがpendingChoice.queueへ積んで選択の解決後に合流させる
  | { type: "useMagicCard"; cardId: string; timing: "main" | "flash" | "triggerCounter" | "zeroCounter" | "paidZeroCounter"; paidCost: boolean; usedVia?: "majutsu" | "mainStepStart"; inUse?: true; hitCardId?: string; ultimateInstanceId?: string; fromHand?: true; asBurst?: true; magicEntries?: MagicEntryDef[]; repeatOptional?: true; then?: EffectAction; thenSelfInstanceId?: string } // **内部専用**。then＝使ったときだけ、その効果発揮後に続ける効果（BS49-055-1・BS52-RV005-2）。thenSelfInstanceId＝支払い待ちを挟む経路で then の self を復元する個体ID。repeatOptional＝発揮後に同じフラッシュ効果をもう1度だけ任意発揮（F55B-7・BS55-056）。ゾーンから抜いて支払いを済ませたマジック1枚を「使用」する（支払いの選択の後の続き。magic/effectUse.ts）。ultimateInstanceId＝【トリガーカウンター】で使われたとき、そのUトリガーをヒットさせたアルティメット（BS29-080-1。timedEffect target:"event" の主語として resolveMagic の eventTargetInstanceId へ渡す。targetInstanceId には混ぜない）
  | { type: "repeatMagicFlashOptionalInternal"; cardId: string; timing: "flash" } // **内部専用**。F55B-7（BS55-056）：マジック無償使用後、同じフラッシュ効果をもう1度だけ任意で発揮する
+ | { type: "returnUsedMagicToHandInternal"; cardId: string } // **内部専用**。C17A-9（CB17-045(A)・Q14769）：magicFreeUseFromTrash の thenReturnToHand 後続
  | { type: "nexusDeployBeforeResumeInternal"; instanceId: string; ownerPid: PlayerId; placedTogether: string[]; fromHand?: true; paidWithSoulCore?: true; skipLifeToll?: true } // **内部専用**。F55B-6（BS55-052・Q8671）：配置時効果前割り込み（freeSummonFromHand.opponentDeployTriggerNexusDeployed）解決後にネクサス配置手続きへ戻る
  | { type: "uTriggerCounterUse"; cardId: string; guard: boolean; ultimateInstanceId: string; hitCardId?: string }
  | { type: "zeroCounterWindow"; stage: "present"; responderPid: PlayerId; actorPid: PlayerId; subjects: { instanceId: string; ownerPid: PlayerId; cardType: "spirit" | "ultimate" | "brave"; freeByEffect?: boolean; paidZero?: boolean }[] } // **内部専用**。【ゼロカウンター】／paidZeroCounter の提示窓（logic/zeroCounter.ts）。subjects は無償／0コスト召喚された個体
@@ -273,11 +274,11 @@ export type InternalAction =
       type: "rebirthBundleInternal"
       reason: string
       entries: (
-          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; magicUseId?: never; requireDestroyWaitingIds?: never }
+          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; hostInstanceId?: string; magicUseId?: never; requireDestroyWaitingIds?: never }
           | { magicUseId: string; rebirthIndex: number; requireDestroyWaitingIds: string[]; instanceId?: never; leaveKind?: never }
       )[]
       chosen?:
-          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; magicUseId?: never; requireDestroyWaitingIds?: never }
+          | { instanceId: string; rebirthIndex: number; leaveKind?: "destroy" | "vanish" | "return"; hostInstanceId?: string; magicUseId?: never; requireDestroyWaitingIds?: never }
           | { magicUseId: string; rebirthIndex: number; requireDestroyWaitingIds: string[]; instanceId?: never; leaveKind?: never }
       stage?: "pick" | "pay" | "cores" | "flip"
       fromFlash?: true

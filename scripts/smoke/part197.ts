@@ -8,7 +8,7 @@
 // ここでは**エントリごとに条件を満たす盤面を組み立てて**撃ち、盤面が実際に動くことを確かめる。
 import { placeNexusOnField } from "../../server/src/logic/nexusZone"
 import { nexusInstances } from "../../shared/rules/grandwalker"
-import { assert, createGame, createInstance, effectiveBp, enableSoulCore, refreshLevelAsOverrides, runTurnStart } from "./helpers"
+import { assert, createGame, createInstance, effectiveBp, enableSoulCore, handleAction, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import { fieldZoneOf } from "../../server/src/logic/state/fieldZoneCheck"
 import type { GameState, PlayerId } from "./helpers"
 import { fireFieldEventTriggers, resolveAction, spiritHasKeyword } from "../../server/src/logic/EffectModules"
@@ -96,7 +96,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
         for (const entry of (src.effects ?? []).filter((e) => e["kind"] === "fieldEvent")) {
             const event = entry["event"] as string
             // 相手のアルティメットがアタックしたとき（CP14-X12-e1）は主体が相手のアルティメット（発生源と同じ置き場の札）
-            const subjectCard = event === "opponentUltimateAttacked" ? pickSubjectCard({ subjectFilter: { kinds: ["ultimate"] } }, src.cardId) : pickSubjectCard(entry, src.cardId)
+            const subjectCard = event === "opponentUltimateAttacked" ? pickSubjectCard({ subjectFilter: { kinds: ["ultimate"] } }, src.cardId) : (pickSubjectCard(entry, src.cardId) ?? pickSubjectCard(entry, "")) // 系統を持つ札が発生源だけ（CB16-021 テイワズ）なら発生源自身を主体にする
             if (!subjectCard) {
                 notFired.push(String(entry["id"]))
                 continue
@@ -355,6 +355,13 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
             if (oppTrashMatch) {
                 const need = Number(oppTrashMatch[1])
                 while (s.players.p2.trashCards.length < need) s.players.p2.trashCards.push(foe.cardId)
+            }
+            // action 内の ownTrashCards.nameIncludes（CB16-040_B-e2 等）は、div 割り算でも1以上になるよう該当カードを2枚トラッシュに置く
+            const ownTrashNames = entryActJson.match(/"ownTrashCards":\{"nameIncludes":\[([^\]]+)\]/)
+            if (ownTrashNames) {
+                const firstName = ownTrashNames[1]?.match(/"([^"]+)"/)?.[1]
+                const cand = firstName ? CARDS.find((c) => c.name.includes(firstName)) : undefined
+                if (cand) s.players.p1.trashCards.push(cand.cardId, cand.cardId)
             }
             // 「回復する」効果は発生源が疲労していないと盤面が動かない（BSC16-021-3）
             if (sourceInst && JSON.stringify(entry["action"] ?? {}).includes('"type":"refresh"')) sourceInst.isRested = true
@@ -626,7 +633,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     killerInfo = { killerPid: "p1", killerInstanceId: killerInst.instanceId }
                 }
             }
-            if (entry["killerIsSelf"] === true && sourceInst) {
+            if ((entry["killerIsSelf"] === true || entry["bySelfEffectOrBattle"] === true) && sourceInst) {
                 // ownSpiritDestroyed 側は破壊の発生源個体（sourceInstanceId）で突合する（BSC24-010-2）
                 killerInfo = { killerPid: "p1", killerInstanceId: sourceInst.instanceId, sourceInstanceId: sourceInst.instanceId }
             }
@@ -784,11 +791,23 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 fireFieldEventTriggers(s, "p1", event as never, fireSubject, undefined,
                     event === "ownKourinStacking" || event === "ownKourinStacked" ? undefined : partnerId ?? s.players.p2.field.spirits[0]?.instanceId, event === "opponentHandAdded" || event === "anyHandAdded" ? 1 : undefined, causeInfo8)
             }
-            // 選択待ちは先頭で解消する
+            // 選択待ちは先頭で解消する（C16A-10：コアの置き先を選ぶ形は、選ばないと盤面が動かない）
             for (let i = 0; i < 20 && s.pendingChoice; i++) {
                 const pc = s.pendingChoice
-                s.pendingChoice = null
-                if (pc.action.type === "noop") break
+                if (pc.action.type === "noop") {
+                    s.pendingChoice = null
+                    break
+                }
+                const a =
+                    pc.kind === "option" && pc.options !== undefined && pc.options.length > 0
+                        ? { type: "resolveChoice" as const, option: pc.options[0]! }
+                        : pc.candidates.length > 0 && pc.kind !== "card"
+                          ? { type: "resolveChoice" as const, instanceId: pc.candidates[0]! }
+                          : { type: "resolveChoice" as const, cardIndex: pc.cardIndices?.[0] ?? 0 }
+                if (handleAction(s, pc.pid, a) !== null) {
+                    s.pendingChoice = null
+                    break
+                }
             }
             if (snapshot(s) !== before) fired++
             else notFired.push(String(entry["id"]))

@@ -12,6 +12,7 @@ import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMaintain } from "./handFreeSummon"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { instColors, instKind } from "../../../shared/rules/level"
+import { cardNameContains } from "../../../shared/rules/targetFilter"
 import { leaveField } from "./leaveField"
 import { addToHand } from "./zones/hand"
 
@@ -31,6 +32,8 @@ type TenseiHandEffect = Extract<
             | "anyAttackLifeLostOrSpiritDestroyed"
             | "ownBraveDestroyedByOpponent"
             | "ownNexusDestroyed"
+            | "ownBraveOrNexusDestroyedByOpponent"
+            | "ownSpiritSummonedOrKourinOrFlipped"
     }
 >
 
@@ -57,22 +60,23 @@ function item(
     effect: TenseiHandEffect,
     nth: number,
     before: HandSummonBeforeResolved,
-    opts: { thenTargetInstanceId?: string; groupOnce?: string; requiresPendingLeaveOf?: string; requiresPendingDestructionOf?: string } = {},
+    opts: { thenTargetInstanceId?: string; groupOnce?: string; requiresPendingLeaveOf?: string; requiresPendingDestructionOf?: string; zone?: "hand" | "tegamoto" } = {},
 ): FieldEventExtraItem | null {
+    const zone = opts.zone ?? "hand"
     if (effect.uniqueByName && nth > 0) return null // 「この効果は重複しない」：同名は1枚だけ提示する
     if (!handSummonBeforeMet(state, pid, cardId, before)) return null
-    if (!canPayHandSummon(state, pid, getCard(cardId), "hand", effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) return null
+    if (!canPayHandSummon(state, pid, getCard(cardId), zone, effect.pay, handSummonMinMaintain(state, pid, getCard(cardId)))) return null
     noteCoverage(effect, "freeSummonFromHand")
     return {
-        key: `tenseiHandSummon:${effect.event}:${pid}:${cardId}:${nth}`,
-        label: effectPayLabel(cardId, "hand", effect.pay),
+        key: `tenseiHandSummon:${effect.event}:${pid}:${zone}:${cardId}:${nth}`,
+        label: effectPayLabel(cardId, zone, effect.pay),
         action: {
             type: "resolveHandFreeSummon",
             pid,
             cardId,
-            zone: "hand",
+            zone,
             pay: effect.pay,
-            ...(effect.then !== null ? { then: effect.then } : {}),
+            ...(effect.then != null ? { then: effect.then } : {}),
             ...(opts.thenTargetInstanceId !== undefined ? { thenTargetInstanceId: opts.thenTargetInstanceId } : {}),
             beforeSummon: before,
         },
@@ -115,6 +119,18 @@ export function flippedHandItems(state: GameState, pid: PlayerId, flippedFrom: C
         if (effect.phaseTurn.turn === "opponent" && state.turnPlayer === pid) continue
         const i = item(state, pid, cardId, effect, nth, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
         if (i) out.push(i)
+    }
+    // C16B-6②（CB16-061）：カード名に〜を含む自分のスピリットが転醒（前→後）したとき。転醒前の姿で照合する（Q21220）
+    if (getCard(flippedFrom.cardId).face === "front" && instKind(flippedFrom) === "spirit") {
+        for (const cardId of state.players[pid].hand) {
+            const effect = getCard(cardId).effects.find((e) => e.kind === "freeSummonFromHand" && e.event === "ownSpiritSummonedOrKourinOrFlipped")
+            if (!effect || effect.kind !== "freeSummonFromHand" || effect.event !== "ownSpiritSummonedOrKourinOrFlipped") continue
+            if (!effect.zones.includes("hand")) continue
+            const needles = effect.subjectFilter.nameContains === undefined ? [] : [effect.subjectFilter.nameContains].flat()
+            if (needles.length > 0 && !needles.some((n) => cardNameContains(flippedFrom, n))) continue
+            const i = item(state, pid, cardId, effect as TenseiHandEffect, 0, { kind: "none" }, { groupOnce: `tenseiHandSummon:flipped:${pid}:${cardId}:${flippedFrom.instanceId}` })
+            if (i) out.push(i)
+        }
     }
     const fromKind = instKind(flippedFrom)
     if (fromKind === "spirit" || fromKind === "nexus") {
@@ -351,6 +367,40 @@ export function ownNexusDestroyedHandItems(
             },
         )
         if (i) out.push(i)
+    }
+    return out
+}
+
+// C16A-9（CB16-020-1）：onlyColor 1色の自分のブレイヴ/ネクサスが相手によって破壊されたとき、手札/手元から召喚できる。
+// 合体中ブレイヴは brave.ts、スピリット状態ブレイヴは removal.ts、ネクサスは nexusDestruction.ts から呼ばれる
+export function ownBraveOrNexusDestroyedByOpponentHandItems(
+    state: GameState,
+    pid: PlayerId,
+    destroyed: readonly CardInstance[],
+    groupKey: string,
+    requiresPendingDestructionOf?: string,
+): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    const player = state.players[pid]
+    for (const zone of ["hand", "tegamoto"] as const) {
+        const seen = new Map<string, number>()
+        for (const cardId of zone === "hand" ? player.hand : player.tegamoto) {
+            if (zoneSpiritEffectsDisabled(state, cardId)) continue
+            if (handCardBanned(state, pid, cardId) !== null) continue
+            for (const e of getCard(cardId).effects ?? []) {
+                if (e.kind !== "freeSummonFromHand" || e.event !== "ownBraveOrNexusDestroyedByOpponent") continue
+                if (!e.zones.includes(zone)) continue
+                const nth = seen.get(cardId) ?? 0
+                seen.set(cardId, nth + 1)
+                if (!destroyed.some((d) => instColors(d).length === 1 && instColors(d)[0] === e.onlyColor)) continue
+                const i = item(state, pid, cardId, e, nth, { kind: "none" }, {
+                    zone,
+                    groupOnce: `tenseiHandSummon:ownBraveOrNexusDestroyed:${pid}:${zone}:${cardId}:${nth}:${groupKey}`,
+                    ...(requiresPendingDestructionOf !== undefined ? { requiresPendingDestructionOf } : {}),
+                })
+                if (i) out.push(i)
+            }
+        }
     }
     return out
 }

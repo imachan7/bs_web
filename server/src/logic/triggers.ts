@@ -386,6 +386,7 @@ export function fireTrigger(
     // src は**その効果エントリを持っているカードの個体**。ホスト自身のこともあれば、
     // 合体しているブレイヴのこともある（下の entries を参照）。
     // レベル判定と【合体時】のゲートは src で行う（ブレイヴは合体状態のレベル表を引く）
+    const seenUniqueByName = new Set<string>()
     const matches = (effect: EffectDef, src: CardInstance = selfInstance): effect is Extract<EffectDef, { kind: "triggered" }> => {
         if (effect.kind !== "triggered") return false
         // 『召喚時』→『アタック時』の変更は対象スピリット自身の効果だけ。合体ブレイヴの『このブレイヴの召喚時』は変えない
@@ -463,6 +464,11 @@ export function fireTrigger(
             })
         ) return false
         if (stopped(asAttackEffect === true ? "onAttack" : printedTrigger(effect, side, src === selfInstance ? rewrites : { ...rewrites, summonToAttack: false }))) return noteStopped()
+        if (effect.uniqueByName === true) {
+            const key = `${getCard(src.cardId).name}:${effect.id}`
+            if (seenUniqueByName.has(key)) return false
+            seenUniqueByName.add(key)
+        }
         return true
     }
     const noteStopped = (): false => {

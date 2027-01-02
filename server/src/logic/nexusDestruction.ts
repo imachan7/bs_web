@@ -7,7 +7,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, DestroyContext, EffectAction, EventBurstCheck, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyDenial } from "./destroyGate"
-import { resolveAction } from "./EffectModules"
+import { destroyedCoresGoToTrash, resolveAction } from "./EffectModules"
 import { fireFieldEventTriggers, type FieldEventExtraItem } from "./fieldEventTriggers"
 import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder } from "./GameState"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
@@ -17,7 +17,7 @@ import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
 import { byOpponentEffectOf, isOwnEffectsSuppressedByRemoval } from "./removal"
 import { collectNexusLeaveRebirths } from "./rebirth"
-import { ownDestroyedByOpponentHandItems, ownNexusDestroyedHandItems } from "./tenseiHandSummon"
+import { ownBraveOrNexusDestroyedByOpponentHandItems, ownDestroyedByOpponentHandItems, ownNexusDestroyedHandItems } from "./tenseiHandSummon"
 import { putToTrash } from "./zones/trash"
 
 // ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
@@ -125,6 +125,7 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
         : []),
         ...(byOpponentEffect ? ownDestroyedByOpponentHandItems(state, ownerPid, inst, inst.waiting?.event ?? inst.instanceId, inst.instanceId) : []),
         ...ownNexusDestroyedHandItems(state, ownerPid, inst, byOpponentEffect, inst.waiting?.event ?? inst.instanceId, inst.instanceId),
+        ...(byOpponentEffect ? ownBraveOrNexusDestroyedByOpponentHandItems(state, ownerPid, [inst], inst.waiting?.event ?? inst.instanceId, inst.instanceId) : []),
     ]
     // 破壊されたネクサス自身は破壊待機状態でまだ場にいるので、そのネクサス自身が持つ形も走査に含まれる。
     // eventColors を渡さないと fieldEvent.colorFilter が常に外れる
@@ -210,7 +211,8 @@ export function commitPendingNexusDestruction(
     if (!isTrashWaiting(inst)) return false
     const player = state.players[ownerPid]
     let soulToReserve = false
-    const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true })
+    const coresToTrash = destroyedCoresGoToTrash(state, ownerPid, "nexus")
+    const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true }, coresToTrash)
     delete inst.waiting
     if (left === undefined) return false
     putToTrash(state, ownerPid, zoneCardId(inst))

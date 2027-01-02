@@ -54,6 +54,7 @@
         ],
         "action": {
           "type": "ikkidachi",
+          "chooser": "opponent",
           "then": {
             "type": "if",
             "cond": {

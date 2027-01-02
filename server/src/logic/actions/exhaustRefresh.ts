@@ -793,24 +793,34 @@ const heavyExhaustHandler: ActionHandler<"heavyExhaust"> = (ctx, action) => {
     if (action.all) {
         const list: { pid: PlayerId; inst: CardInstance; instanceId: string }[] = []
         const extraAttempt = action.pierce !== null ? { pierce: action.pierce } : undefined
-        for (const s of fieldCandidates(state.players[opp], filter)) {
-            if (s.heavyRested) continue
-            if (!matchesTarget(state, opp, s, filter, self?.instanceId)) continue
-            if (boardResistanceAgainst(state, opp, s, attemptOf(ctx, "exhaust", "area", extraAttempt)) !== null) continue
-            list.push({ pid: opp, inst: s, instanceId: s.instanceId })
+        const pids: PlayerId[] = action.anySide ? [owner, opp] : [opp]
+        for (const pid of pids) {
+            for (const s of fieldCandidates(state.players[pid], filter)) {
+                if (s.heavyRested) continue
+                if (!matchesTarget(state, pid, s, filter, self?.instanceId)) continue
+                if (pid === opp && boardResistanceAgainst(state, opp, s, attemptOf(ctx, "exhaust", "area", extraAttempt)) !== null) continue
+                list.push({ pid, inst: s, instanceId: s.instanceId })
+            }
         }
         const settled = settleList(ctx, action, list, attemptOf(ctx, "exhaust", "area", extraAttempt))
         if (settled === null) return
         const hitIds: string[] = []
+        const hitOppIds: string[] = []
         for (const t of settled) {
             if (action.escalate && !t.inst.isRested) {
-                if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area", { pierce: action.pierce }))) hitIds.push(t.inst.instanceId)
+                if (exhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area", { pierce: action.pierce }))) {
+                    hitIds.push(t.inst.instanceId)
+                    if (t.pid === opp) hitOppIds.push(t.inst.instanceId)
+                }
             } else {
                 heavyExhaustSpirit(state, t.pid, t.inst, exhaustCauseOf(ctx, "area", { pierce: action.pierce }))
-                if (t.inst.heavyRested) hitIds.push(t.inst.instanceId)
+                if (t.inst.heavyRested) {
+                    hitIds.push(t.inst.instanceId)
+                    if (t.pid === opp) hitOppIds.push(t.inst.instanceId)
+                }
             }
         }
-        recordTargets(state, hitIds)
+        recordTargets(state, action.anySide ? hitOppIds : hitIds)
         log(state, `${sourceName}：条件を満たす${hitIds.length}体を重疲労させた。`)
         return
     }

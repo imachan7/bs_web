@@ -10,6 +10,7 @@ import { noteCoverage } from "../../../shared/coverage"
 import { pierces, type Pierce } from "../../../shared/rules/pierce"
 import type { CardInstance, CardType, Color, DestroyContext, GameState, PlayerId } from "../type"
 import { currentLevel, getCard } from "./GameState"
+import { ownBraveProtectedFromOpponent } from "./brave"
 
 // 破壊対象ネクサスの持ち主（ownerPid）自身のフィールド（スピリット＋ネクサス）のみを走査し、
 // レベル有効かつ condition（ownVanillaSpiritsAtLeast＝持ち主のバニラスピリット数）を満たす
@@ -200,6 +201,16 @@ export function destroyDenial(state: GameState, q: DestroyDenialQuery): string |
         })
     ) {
         return "破壊耐性"
+    }
+    if (
+        q.cause === "effect" &&
+        q.actorPid !== undefined &&
+        q.actorPid !== q.ownerPid &&
+        !pierces(q.pierce, null) &&
+        getCard(q.target.cardId).type === "brave" &&
+        ownBraveProtectedFromOpponent(state, q.ownerPid, q.target, { sourcePid: q.actorPid }, true)
+    ) {
+        return "相手の効果では破壊されない"
     }
     if (getCard(q.target.cardId).type !== "nexus") return null
     if (

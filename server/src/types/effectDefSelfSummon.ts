@@ -212,6 +212,7 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "trash")[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
+          cost?: { trashToDeckBottom: { pick: CardPick; count: number } } // C16A-5（CB16-009）：自分のトラッシュの条件に合うカードN枚をデッキの下に戻すことで召喚する
           then?: EffectAction // 召喚したときの原因を問わない後続（F5253-20・BS52-RV005）
           thenOnEffectLoss?: never
           keywordActivatedFilter?: never
@@ -387,6 +388,31 @@ export type EffectDefSelfSummon =
           uniqueByName?: true
       }
     | {
+          // C16B-6②（CB16-061）：「手札にあるこのカードは、カード名に〜を含む自分のスピリットを召喚/《煌臨》/転醒したとき、1コスト支払って召喚できる」。
+          // 召喚・《煌臨》は重ねた後の姿、転醒は転醒前の姿で subjectFilter を照合する（転醒後→転醒前の戻りでは誘発しない。Q21220）
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritSummonedOrKourinOrFlipped"
+          pay: EffectPay
+          subjectFilter: ResolvedTargetFilter
+          zones: ("hand" | "trash" | "tegamoto")[]
+          keywordActivatedFilter?: never
+          attackerFilter?: never
+          returnAttackerAsCost?: never
+          oncePerEvent?: never
+          filter?: never
+          byOpponent?: never
+          alsoOnReturnByOpponent?: never
+          byOpponentSpirit?: never
+          phase?: never
+          turn?: never
+          magicPick?: never
+          then?: never
+          reviveDestroyedIfName?: never
+          uniqueByName?: never
+      }
+    | {
           // 「手札にあるこのスピリットカードは、相手がブレイヴを召喚したとき、召喚できる」（BS41-XX01。Q6643〜Q6647）。
           // 召喚されたブレイヴの『召喚時』と同じ列に並び、ターンプレイヤーが解決順を決める
           id: string
@@ -446,7 +472,8 @@ export type EffectDefSelfSummon =
           event: "opponentBattlerSummonedOrKourined"
           pay: EffectPay
           kinds: ("spirit" | "ultimate")[]
-          zones: ("hand" | "trash")[]
+          zones: ("hand" | "trash" | "tegamoto")[]
+          excludeKourin?: true // C16B-6（CB16-047）：《煌臨》を除外し通常召喚のみに限定
           phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
           keywordActivatedFilter?: never
           attackerFilter?: never
@@ -891,6 +918,17 @@ export type EffectDefSelfSummon =
           pay: EffectPay
           colorFilter: Color | null // 破壊されたネクサスの色（null＝色指定なし）
           byOpponentEffectOnly: boolean // true＝相手の効果で破壊されたときのみ
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownBraveOrNexusDestroyedByOpponent" // C16A-9（CB16-020-1）：onlyColor 1色の自分のブレイヴ（合体中・スピリット状態とも）/ネクサスが相手によって（効果・バトル）破壊されたとき、手札/手元から pay で召喚できる
+          zones: ("hand" | "tegamoto")[]
+          pay: EffectPay
+          onlyColor: Color // 破壊されたブレイヴ/ネクサスの色（1色だけ。多色は対象外）
           then: EffectAction | null
           uniqueByName: boolean
       }

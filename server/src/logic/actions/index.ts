@@ -8,7 +8,7 @@ import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { repeatMagicFlashOptionalInternalHandler, useMagicCardHandler } from "../magic/effectUse"
-import { magicFreeUseFromTrashHandler } from "./magicFreeUseTrash"
+import { magicFreeUseFromTrashHandler, returnUsedMagicToHandInternalHandler } from "./magicFreeUseTrash"
 import { useMagicFromHandHandler } from "./useMagicFromHand"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
@@ -95,6 +95,7 @@ import revealAction from "./revealAction"
 import openBothSummon from "./openBothSummon"
 import destroyOwnBrave from "./destroyOwnBrave"
 import payUpToCostTiers from "./payUpToCostTiers"
+import keepPendingDestroyed from "./keepPendingDestroyed"
 import tegamoto from "./tegamoto"
 import tensho from "./tensho"
 import timedEffect from "./timedEffect"
@@ -197,6 +198,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     useMagicCard: useMagicCardHandler,
     repeatMagicFlashOptionalInternal: repeatMagicFlashOptionalInternalHandler,
     magicFreeUseFromTrash: magicFreeUseFromTrashHandler,
+    returnUsedMagicToHandInternal: returnUsedMagicToHandInternalHandler,
     useMagicFromHand: useMagicFromHandHandler,
     applyAttackLifeDamageInternal: (ctx, a) => applyAttackLifeDamageInternalHandler(ctx, a),
     applyAttackLifeDamageGuardInternal: (ctx, a) => applyAttackLifeDamageGuardInternalHandler(ctx, a),
@@ -221,6 +223,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     ...openBothSummon,
     ...destroyOwnBrave,
     ...payUpToCostTiers,
+    ...keepPendingDestroyed,
     ...tegamoto,
     ...tensho,
     ...timedEffect,

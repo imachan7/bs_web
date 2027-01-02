@@ -73,6 +73,7 @@ export type MoveCardsSummonAction = MoveCardsCommon & MoveCardsCount & {
     fullReduction?: true
     reserveOnly?: true
     sourceKeepLevel?: number // 発生源自身のコアは、この Lv を維持できる数を下回って支払い・置くコアに使えない（「召喚し、このスピリットを戻す」同時解決。BSC18-028）
+    keepOwnSpiritsCoreFloor?: number // C16B-1（CB16-X02）：この召喚のコスト支払い〜完了の間、自分のスピリットすべてのコアが指定数未満にならない（Q14670）
     skipOnSummon?: true
     skipOracle?: true // この効果で召喚した個体では《神託》でコアを置けない（G46-4・BS46-021/024/025/076）
     skipTensho?: true

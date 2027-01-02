@@ -144,6 +144,7 @@ export function matchesPick(
     if (pick.hasTrigger !== undefined && !hasTriggeredEffect(c, pick.hasTrigger)) return false
     if (pick.hasSpiritSoul === true && !c.effect.includes("【スピリットソウル：")) return false
     if (pick.keyword !== undefined && !hasKeyword(id, pick.keyword)) return false
+    if (pick.keywordAny !== undefined && !pick.keywordAny.some((k) => hasKeyword(id, k))) return false
     if (pick.keywordExclude !== undefined && (hasKeyword(id, pick.keywordExclude) || c.effects.some((e) => e.kind !== "openedBy" && e.kind !== "keywordRevealCostAs" && e.kind !== "keywordRevealCostMod" && (e as { keyword?: Keyword }).keyword === pick.keywordExclude))) return false
     if (pick.hasEx === true && c.symbolEx !== true) return false
     if (pick.nameIncludes !== undefined) {

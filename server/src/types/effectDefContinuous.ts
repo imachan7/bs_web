@@ -1252,9 +1252,29 @@ export type EffectDefContinuous =
       }
     | {
           id: string
-          kind: "destroyedCoresToTrash" // 破壊/消滅したスピリット上のコアを持ち主のリザーブでなくトラッシュへ置く
+          kind: "destroyedCoresToTrash" // 破壊/消滅したスピリット（includeNexus:true ならネクサスも）上のコアを持ち主のリザーブでなくトラッシュへ置く
           levels: number[] | null
           turn?: "own" | "opponent"
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // C16A-6（CB16-010）：指定ステップ・ターン限定
+          side?: "opponent" // C16A-6（CB16-010）：省略＝両陣営。"opponent"＝相手のスピリット（/ネクサス）だけ
+          whileCombined?: WhileCombined // C16A-6（CB16-010）：【合体中】限定
+          condition?: AuraCondition // C16A-6（CB16-010）：selfMatches.braveNameContains 等
+          includeNexus?: true // C16A-6（CB16-010）：破壊されたネクサス上のコアもリザーブでなくトラッシュへ置く（Q14559：耐性で防げないルール変更）
+      }
+    | {
+          id: string
+          kind: "treatCountAsZeroForRebirth" // C16A-2（CB16-004・CB16-016・CB16-071）：filter に合う自分のスピリット（includeBrave:true 時はブレイヴ含む）が《零転醒》（zeroRebirthOnly:true）を発揮するとき、自分のカウントを0として扱う（BS54-TX01 の「カウント6扱い」より優先：Q14547・Q14567・Q23884）
+          levels: number[] | null
+          filter: ResolvedTargetFilter
+          zeroRebirthOnly?: true
+          includeBrave?: true
+          whileCombined?: true // CB16-061：【合体中】のみ
+      }
+    | {
+          id: string
+          kind: "selfCombinedBraveSymbolsZero" // C16A-7（CB16-011）：このスピリットに合体しているブレイヴのシンボルを0にする（ホスト自身のシンボルや追加シンボルは残る）
+          levels: number[] | null
+          phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
       }
     | {
           id: string
@@ -1501,6 +1521,7 @@ export type EffectDefContinuous =
           requireHostBraveFamily?: string
           hostName?: string
           hostNameContains?: string
+          hostFamily?: string // C16B-12（CB16-062）：指定系統を持つホストの合体可能なブレイヴ数に数えない（合体条件は通常どおり要る。異魔神ブレイヴとは同時に合体できない：Q21221〜Q21223）
           hostOnlyColor?: Color // hostName／hostNameContains と一緒に書く。合体先の今の色（合体中のブレイヴの色も含む）がこの1色だけのときだけ数えない（BS50-079・Q20705）
       }
     | {

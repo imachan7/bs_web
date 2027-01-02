@@ -203,6 +203,17 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
         const paidOpts = isEffectPayPaid(action.pay) && action.pay !== "fieldCoresOnly"
             ? { payCost: true as const, effectPay: optCostOverride !== undefined ? { as: optCostOverride } : action.pay, ...(optCostOverride !== undefined ? { costOverride: optCostOverride } : {}), ...(action.payRequirement ? { payRequirement: action.payRequirement } : {}), ...(action.fullReduction ? { fullReduction: true as const } : {}), ...(ctx.paySources ? { paySources: ctx.paySources } : {}), ...(action.reserveOnly ? { reserveOnly: true as const } : {}) }
             : {}
+        if (action.keepOwnSpiritsCoreFloor !== undefined) {
+            const floor = action.keepOwnSpiritsCoreFloor
+            const payCost = isEffectPayPaid(action.pay) && typeof action.pay === "object" && "fixed" in action.pay ? action.pay.fixed : 0
+            const minCores = summonMinCores(state, pid, card)
+            const p = state.players[pid]
+            const avail = p.reserve + p.field.spirits.reduce((sum, s) => sum + Math.max(0, s.cores - floor), 0) + p.field.nexuses.reduce((sum, n) => sum + n.cores, 0) + p.field.ultimates.reduce((sum, u) => sum + Math.max(0, u.cores - floor), 0)
+            if (avail < payCost + minCores) {
+                log(state, `${sourceName}：自分のスピリット上のコアを${floor}個未満にできないため召喚できなかった。`)
+                return false
+            }
+        }
         summonFreeFromTrashIndex(state, pid, sourceName, j, {
             ...(action.summonedBy ? { summonedBy: action.summonedBy } : {}),
             ...(summonExhaustedAfterMods(state, ctx.owner, ctx.self, action.summonedBy, action.exhausted) ? { exhausted: true as const } : {}),
@@ -511,7 +522,7 @@ function candidatesForAsk(ctx: ActionCtx, action: MoveCards): boolean {
                 : action.from === "hand" || action.from === "trash" || action.from === "deck"
                   ? zoneCardCostAs(ctx.state, zonePid, getCard(id), action.from)
                   : action.from === "revealed"
-                    ? zoneCardCostAs(ctx.state, zonePid, getCard(id), "deck")
+                    ? zoneCardCostAs(ctx.state, zonePid, getCard(id), "revealed")
                     : undefined,
             ctx.sourceCardId,
             ctx.state,
@@ -677,7 +688,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
         ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}),
         ...(override?.addedByOtherEffect ? { addedByOtherEffect: true as const } : {}),
         ...("openedBurstDiscard" in action && action.openedBurstDiscard ? { openedBurstDiscard: true as const } : {}),
-        ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus") ? { pay: action.pay } : {}),
+        ...(override === undefined && isEffectPayPaid(action.pay) && (dest === "summon" || dest === "summonOrPlace" || dest === "placeNexus" || dest === "cast") ? { pay: action.pay } : {}),
         ...(override === undefined && isSummonMove(action) && action.asPaidOriginalCost ? { asPaidOriginalCost: true as const } : {}),
         ...(override === undefined && isSummonMove(action) && action.maintainCoreFrom !== undefined ? { maintainCoreFrom: action.maintainCoreFrom } : {}),
         ...declinableOf(action),
@@ -694,6 +705,11 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     }
     // コストを支払う召喚・配置は、リザーブとフィールドのコアで払えるカードに限る（支払い方は revealApplyOne が置くコアの待ちで聞く）。公開中の札はデッキ出どころ（F2）
     const payable = (id: string, pay: MoveCards["pay"] = action.pay): boolean => {
+        if (dest === "cast") {
+            if (!isEffectPayPaid(pay)) return true
+            const card = getCard(id)
+            return canPayMagicCost(state, owner, effectiveCost(state, owner, card, false, [], false, false, false, "deck"))
+        }
         if (dest !== "summon" && dest !== "summonOrPlace" && dest !== "placeNexus") return true
         if (!isEffectPayPaid(pay)) return true
         const card = getCard(id)
@@ -720,7 +736,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
     // コストを支払わずに配置する効果では、コストを支払わなければ配置できないネクサス（noFreeSummon）は対象にできない
     const placeable = (id: string): boolean => (dest !== "placeNexus" && dest !== "summonOrPlace") || placeDenial(id, isPaidMove(action)) === null
     const revealCardCost = (id: string, i: number): number | number[] | undefined => {
-        if (keyword === undefined) return zoneCardCostAs(state, zone.pid, getCard(id), "deck")
+        if (keyword === undefined) return zoneCardCostAs(state, zone.pid, getCard(id), "revealed")
         const base = keywordRevealCost(state, id, keyword, revealCtx)
         const delta = revealCostDeltas?.[i]
         if (delta === undefined) return base
@@ -1268,7 +1284,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 if (!zone) return []
                 return zone.cardIds
                     .map((id, i) => ({ id, i }))
-                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "deck"), ctx.sourceCardId, state, zone.pid, self, "revealed"))
+                    .filter((x) => matchesPick(x.id, p, zoneCardCostAs(state, zone.pid, getCard(x.id), "revealed"), ctx.sourceCardId, state, zone.pid, self, "revealed"))
                     .map((x) => x.i)
             }
             return moveCardCandidates(state, owner, opp, { ...rest, pick: p, ...(pendingZone !== undefined ? { pendingZone } : {}) } as MoveCards, ctx.targetInstanceId, ctx.sourceCardId ?? self?.cardId, self)

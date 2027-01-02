@@ -19,11 +19,14 @@ function combinedBravesOf(board: Board, pid: PlayerId, host: CardInstance): Card
 }
 
 // incomingCardId は、これから合体するブレイヴ（まだ合体していない）。その色も合体先の色に加えて見る
-function hostNameMatches(braveCardId: string, host: CardInstance, incomingCardId?: string): boolean {
+function hostNameMatches(board: Board, pid: PlayerId, braveCardId: string, host: CardInstance, incomingCardId?: string): boolean {
     const def = extraDef(braveCardId)
     if (def === undefined || def.kind !== "braveExtraCombine") return false
     const name = card(host.cardId).name
-    const nameOk = (def.hostName !== undefined && name === def.hostName) || (def.hostNameContains !== undefined && cardNameContains(host, def.hostNameContains))
+    const nameOk =
+        (def.hostName !== undefined && name === def.hostName) ||
+        (def.hostNameContains !== undefined && cardNameContains(host, def.hostNameContains)) ||
+        (def.hostFamily !== undefined && cardHasFamily(board, pid, card(host.cardId), def.hostFamily))
     if (!nameOk) return false
     if (def.hostOnlyColor === undefined) return true
     const colors = new Set([...instColors(host), ...(incomingCardId !== undefined ? card(incomingCardId).colors : [])])
@@ -51,7 +54,7 @@ export function braveSlotsUsed(board: Board, pid: PlayerId, host: CardInstance, 
 // 合体数に数えないブレイヴ（追加枠・hostName 型）。incomingCardId は合体の判定中の新しいブレイヴ（summon.ts の合体可否だけが渡す）
 export function uncountedBraves(board: Board, pid: PlayerId, host: CardInstance, incomingCardId?: string): CardInstance[] {
     const extraByBrave = extraBraveOf(board, pid, host)?.instanceId
-    return combinedBravesOf(board, pid, host).filter((b) => b.instanceId === extraByBrave || hostNameMatches(b.cardId, host, incomingCardId))
+    return combinedBravesOf(board, pid, host).filter((b) => b.instanceId === extraByBrave || hostNameMatches(board, pid, b.cardId, host, incomingCardId))
 }
 
 // このブレイヴを、合体条件・数の両方を無視した追加の合体として受けられるホストか（requireHostBraveName 型のみ）
@@ -75,7 +78,7 @@ export function extraCombineCountAllowed(board: Board, pid: PlayerId, host: Card
         if (ok) noteCoverage(def, "braveExtraCombine")
         return ok
     }
-    const ok = hostNameMatches(braveCardId, host, braveCardId)
+    const ok = hostNameMatches(board, pid, braveCardId, host, braveCardId)
     if (ok) noteCoverage(def, "braveExtraCombine")
     return ok
 }

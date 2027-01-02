@@ -235,7 +235,11 @@ const combineOwnBraveHandler: ActionHandler<"combineOwnBrave"> = (ctx, action) =
         if (remaining <= 0) return
         const bravesForHost = (): CardInstance[] => {
             const attached = new Set((host.braveRefs ?? []).map((r) => r.instanceId))
-            return combineOwnBraveCandidates(state, owner, action).filter(
+            // C16B-13（CB16-065(B)）：発生源ブレイヴ自身だけを合体させる（スピリット状態・合体中どちらからでも）
+            const pool = action.braveSelf === true
+                ? [...player.field.spirits, ...player.field.combinedBraves].filter((b) => b.instanceId === (ctx.srcInstanceId ?? self?.instanceId))
+                : combineOwnBraveCandidates(state, owner, action)
+            return pool.filter(
                 (b) =>
                     !cantCombineWithBrave(state, owner, host, b.cardId) &&
                     b.instanceId !== host.instanceId &&

@@ -3,12 +3,14 @@ import { chargeEffectFlashUse } from "../flashUseTax"
 import type { ActionHandler } from "./types"
 import type { EffectAction, GameState, OptionCard, PlayerId } from "../../type"
 import { getCard, log } from "../GameState"
-import { requestChoice } from "../EffectModules"
+import { requestChoice, returnSpiritToHand } from "../EffectModules"
 import { isMagicCard, magicEffectsOf } from "../../../../shared/rules"
 import { matchesPick as matchesCardPick } from "../../../../shared/rules/cardPick"
-import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
+import { effectMagicUseDenial, runAfterMagicUse, useMagicByEffect } from "../magic/effectUse"
 import { canPayMagicFreeUseSurcharge, payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
 import { takeFromTrash, trashTakeableByEffect } from "../zones/trash"
+import { addToHand } from "../zones/hand"
+import { handGainDenial } from "../handGate"
 import { currentRecordScope, recordMoved } from "../record"
 
 // トラッシュからコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
@@ -60,10 +62,12 @@ export const magicFreeUseFromTrashHandler: ActionHandler<"magicFreeUseFromTrash"
         recordMoved(state, [cardId], scope)
         const cardData = getCard(cardId)
         log(state, `${player.name}は${sourceName}の効果で、トラッシュの${cardData.name}（フラッシュ効果）をコストを支払わずに使用した。`)
-        const resume = { type: "useMagicCard" as const, cardId, timing: action.timing, paidCost: false }
+        const thenReturn = action.thenReturnToHand ? { type: "returnUsedMagicToHandInternal" as const, cardId } : undefined
+        const resume = { type: "useMagicCard" as const, cardId, timing: action.timing, paidCost: false, ...(thenReturn !== undefined ? { then: thenReturn } : {}) }
         const decline = { magicReturn: { cardId, to: "trash" as const } }
         if (payMagicFreeUseSurcharge(state, owner, cardData, resume, decline) === "paid") {
             useMagicByEffect(state, owner, cardId, action.timing, false, undefined, false, undefined, undefined, false)
+            if (thenReturn !== undefined) runAfterMagicUse(ctx, thenReturn)
         }
     }
 
@@ -105,4 +109,26 @@ export const magicFreeUseFromTrashHandler: ActionHandler<"magicFreeUseFromTrash"
         if (getCard(id).cost > getCard(best).cost) best = id
     }
     doUse(best)
+}
+
+// C17A-9（CB17-045(A)・Q14769）：magicFreeUseFromTrash で発揮したカードを手札に戻す（入れ替え効果で場に出ていれば場から戻す）
+export const returnUsedMagicToHandInternalHandler: ActionHandler<"returnUsedMagicToHandInternal"> = (ctx, action) => {
+    const { state, owner, sourceName } = ctx
+    const p = state.players[owner]
+    const onField = p.field.spirits.find((s) => s.cardId === action.cardId)
+    if (onField !== undefined) {
+        returnSpiritToHand(state, owner, onField, sourceName)
+        return
+    }
+    const idx = p.trashCards.indexOf(action.cardId)
+    if (idx === -1) return
+    if (handGainDenial(state, { pid: owner, from: "trash", cause: "effect", cardId: action.cardId }) !== null) return
+    const taken = takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? ctx.self?.cardId ?? null })
+    if (taken === null) return
+    addToHand(state, owner, [taken], {
+        gate: "checked",
+        recordEffectGain: true,
+        effectPid: owner,
+        beforeNotify: () => log(state, `${p.name}は${sourceName}の効果で、${getCard(taken).name}を手札に戻した。`),
+    })
 }

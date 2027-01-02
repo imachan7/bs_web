@@ -12,7 +12,7 @@ import { matchesPick } from "./cardPick"
 import { globalConstraintWindowOpen, ownHandKeyword, trashCardEffectsDisabled, trashFrozen, zoneSpiritEffectsDisabled } from "./constraints"
 import { normalCoresOn, normalTrashOf } from "./coreGate"
 import { grandwalkerCoreCapacity, matchingGrandwalkers } from "./grandwalker"
-import { activeFlashSummonFromHand, hasHandKeywordGrant } from "./keywordState"
+import { activeFlashSummonFromHand, flashSummonFromHandConditionMet, hasHandKeywordGrant } from "./keywordState"
 import { currentLevel, effectSources, hasKeyword } from "./level"
 import { entryActive } from "./effectStop"
 import { matchesTarget } from "./targetFilter"
@@ -147,16 +147,41 @@ export function flashSummonFixedCost(
     return entry !== undefined && "fixedCost" in entry ? entry.fixedCost : undefined
 }
 
-// フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+// メインステップでも使える flashSummonFromHand（【トップガン】Q1415）を effectId 指定で引く
+function activeMainStepFlashSummon(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    zone: "hand" | "tegamoto",
+    effectId: string | undefined,
+): Extract<EffectDef, { kind: "flashSummonFromHand" }> | undefined {
+    if (effectId === undefined || zone !== "hand") return undefined
+    if (zoneSpiritEffectsDisabled(board, cardId)) return undefined
+    const entry = card(cardId).effects.find((e) => e.kind === "flashSummonFromHand" && e.id === effectId && e.keyword === "topGun")
+    if (entry === undefined || entry.kind !== "flashSummonFromHand") return undefined
+    return flashSummonFromHandConditionMet(board, pid, cardId, entry, zone) ? entry : undefined
+}
+
+// flashSummonFromHand のエントリが payment:"reserveOnly" か（メインステップでのリザーブ限定判定をサーバーとUIで揃える）
+export function flashSummonEntryIsReserveOnly(cardId: string, effectId: string): boolean {
+    const entry = card(cardId).effects.find((e) => e.kind === "flashSummonFromHand" && e.id === effectId)
+    return entry?.kind === "flashSummonFromHand" && entry.payment === "reserveOnly"
+}
+
+// フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239・【トップガン】Q1409〜Q1415）。
+// フラッシュ中は常時、メインステップは effectId を明示した【トップガン】召喚時のみ有効
 export function flashSummonOwnCost(
     board: Board,
     pid: PlayerId,
     cardId: string,
     zone: "hand" | "tegamoto" = "hand",
+    effectId?: string,
 ): { total: number; reduction: Color[] } | undefined {
-    if (!board.isFlashTiming) return undefined
-    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
-    return entry !== undefined && "ownCost" in entry ? entry.ownCost : undefined
+    const entry = board.isFlashTiming
+        ? activeFlashSummonFromHand(board, pid, cardId, zone)
+        : activeMainStepFlashSummon(board, pid, cardId, zone, effectId)
+    if (entry === undefined || (effectId !== undefined && entry.id !== effectId)) return undefined
+    return "ownCost" in entry ? entry.ownCost : undefined
 }
 
 // C15A-8（CB15-025）：フラッシュ召喚（flashSummonFromHand）による軽減シンボル全充足。フラッシュ中のみ有効
@@ -480,16 +505,19 @@ export function trashCoreToFieldPrecheck(
     return null
 }
 
-// フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
+// フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】・【トップガン】等）
 export function flashSummonKeyword(
     board: Board,
     pid: PlayerId,
     cardId: string,
     zone: "hand" | "tegamoto" = "hand",
+    effectId?: string,
 ): Keyword | undefined {
-    if (!board.isFlashTiming) return undefined
-    const entry = activeFlashSummonFromHand(board, pid, cardId, zone)
-    return entry !== undefined ? entry.keyword : undefined
+    const entry = board.isFlashTiming
+        ? activeFlashSummonFromHand(board, pid, cardId, zone)
+        : activeMainStepFlashSummon(board, pid, cardId, zone, effectId)
+    if (entry === undefined || (effectId !== undefined && entry.id !== effectId)) return undefined
+    return entry.keyword
 }
 
 // フラッシュ召喚（flashSummonFromHand payment:"free" / "freeExhaustOwnNexus"）による無償召喚か（BS35-033・CB13-031(A)。余分コストは別に加算）
