@@ -545,17 +545,21 @@ export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self
 // 起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
 // サーバーとクライアントの両方が同じ関数を呼ぶ。pay は shared/rules/payResolve.ts の共有判定（#1529 PR2）。
 // pay 以外は destroy・スピリットに置く timedEffect・手札への付与だけを判定し、ほかの action は常に true（直接起動の従来判定を変えないため）
-export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext, sourceCostOverride?: number): boolean {
+export function activatedActionResolvable(board: Board, pid: PlayerId, source: CardInstance, action: EffectAction, excludedId?: string, ctx?: PayJudgeContext, sourceCostOverride?: number, oppCostDelta = 0): boolean {
     // 「その後」で続く文も、ことで の後半としてすべて解決できなければならない（COST_MODEL）。if の中は条件しだいなので見ない。
     // sequence の中の pay は「払えなければそこだけ不発」で前の文は解決する（ウィンガルのランサー）ので、払えるかを見ない＝最上位の pay だけが起動可否を決める
     if (action.type === "sequence") {
         let nextCost = sourceCostOverride
+        let nextOppCostDelta = oppCostDelta
         for (const a of action.actions) {
             if (a.type === "pay") continue
-            if (!activatedActionResolvable(board, pid, source, a, excludedId, ctx, nextCost)) return false
+            if (!activatedActionResolvable(board, pid, source, a, excludedId, ctx, nextCost, nextOppCostDelta)) return false
             if (a.type === "timedEffect" && a.target === "self") {
                 const setCost = a.content.find((c): c is Extract<typeof c, { type: "cost" }> => c.type === "cost" && c.setTo !== undefined)?.setTo
                 if (setCost !== undefined) nextCost = setCost
+            }
+            if (a.type === "timedEffect" && a.side === "opponent" && a.all === true && a.filter === undefined) {
+                for (const c of a.content) if (c.type === "cost" && c.amount !== undefined) nextOppCostDelta += c.amount
             }
         }
         return true
@@ -604,7 +608,8 @@ export function activatedActionResolvable(board: Board, pid: PlayerId, source: C
     }
     // 相手のスピリット1体以上を手札に戻す単純な形だけ。対象がいなければ起動できない（BS23-030 の合体スピリットだけがアタックしている場面）
     if (action.type === "return" && action.to === "hand" && typeof action.count === "number" && action.side === undefined && !action.anySide && !action.all && action.target === undefined && action.nexus === undefined && action.countCounter === undefined && action.budget === undefined && action.costBudget === undefined && !action.maxBpFromSelf && !action.countPerOpponentNexus && !action.battlingOnly && !action.braveCantRemain) {
-        const returnFilter = (action.filter ?? {}) as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
+        const rawFilter = (action.filter ?? {}) as unknown as NonNullable<Parameters<typeof matchesTarget>[3]>
+        const returnFilter = oppCostDelta !== 0 && rawFilter.cost?.max !== undefined ? { ...rawFilter, cost: { ...rawFilter.cost, max: rawFilter.cost.max - oppCostDelta } } : rawFilter
         if ([returnFilter.maxBp, returnFilter.minBp, returnFilter.exactBp].some((v) => typeof v === "string")) return true
         const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
         const srcCard = card(source.cardId)

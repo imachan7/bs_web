@@ -14,7 +14,7 @@ export type EffectDefMagic =
           alsoBurst?: true // 相手のバースト効果（【Uハンド】含む）発揮時にも無効にできる（マジック・バースト間で oncePerTurn を共有。BS36-XX01・Q5970・Q5971）
           alsoAccel?: true // 相手の【アクセル】使用時にも無効にできる（無効にした【アクセル】カードは手元に置かれずトラッシュへ：BS41-RV008-3・Q6617）
           alsoHandDiscardMagic?: true // 手札から破棄して発揮するマジックカードの効果（BS38-073等）も無効にできる（BS53-072・Q25714）
-          handUseNegate?: { zones: "hand" | "handOrTegamoto"; maxCardCost: number | null; flashOnly?: true } // 相手が手札（zones:"handOrTegamoto" なら手元も）のカードを使用したとき（マジック・【アクセル】・《煌臨》・【神速】・手札誘発召喚・手札破棄発揮効果）すべてを無効にできる。maxCardCost は使用したカード自体の印刷コスト上限（null＝上限なし。Q7867）。flashOnly:true ならフラッシュ効果だけ（BS50-X03）。トラッシュ・バースト/【Uハンド】は対象外（BS47-X09 Q22949〜Q22957／BS49-X05 Q7858〜Q7867）
+          handUseNegate?: { zones: "hand" | "handOrTegamoto"; maxCardCost: number | null; flashOnly?: true; useCurrentCost?: true } // 相手が手札（zones:"handOrTegamoto" なら手元も）のカードを使用したとき（マジック・【アクセル】・《煌臨》・【神速】・手札誘発召喚・手札破棄発揮効果）すべてを無効にできる。maxCardCost は使用したカード自体の印刷コスト上限（null＝上限なし。Q7867）。flashOnly:true ならフラッシュ効果だけ（BS50-X03）。トラッシュ・バースト/【Uハンド】は対象外（BS47-X09 Q22949〜Q22957／BS49-X05 Q7858〜Q7867）
           colors?: Color[]
           phase?: Phase
           turn?: "own" | "opponent"
@@ -41,6 +41,7 @@ export type EffectDefMagic =
                     | { excludeOwnFieldMagics: number } // 自分のフィールドにあるマジックカードN枚をゲームから除外（どのN枚かは持ち主が選ぶ。BS49-X05・Q7858〜Q7867）
                     | { excludeOwnTrash: { pick: CardPick; count: number } } // 自分のトラッシュの pick に合うカード count 枚をゲームから除外する（選ぶのは持ち主。FW1-23 SD51-CP01）
                     | { exhaustOwnGrandwalker: { name: string } } // 指定名の回復状態の自分の創界神ネクサス1つを疲労（複数なら持ち主が選ぶ。BS50-X03）
+                    | { discardOwnTegamoto: { pick: CardPick; count: number } } // C13B-15（CB13-X03）：自分の手元の pick に合うカード count 枚を破棄する
             }
       ))
     | {

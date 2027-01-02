@@ -616,6 +616,11 @@ export function fireFieldEventTriggers(
                 const causeCardId = eventInfo?.causeCardId ?? state.currentEffectSource?.cardId
                 if (causeCardId !== undefined && getCard(causeCardId).name === effect.excludeSourceCardName) continue
             }
+            if (effect.sourceMaxOriginalCost !== undefined) {
+                const causePid = eventInfo?.causePid ?? state.currentEffectSource?.pid
+                const causeCardId = eventInfo?.causeCardId ?? state.currentEffectSource?.cardId
+                if (causePid === undefined || causePid === pid || causeCardId === undefined || getCard(causeCardId).cost > effect.sourceMaxOriginalCost) continue
+            }
             if (effect.handCountAtLeast !== undefined && (eventInfo?.handCountAfter === undefined || eventInfo.handCountAfter < effect.handCountAtLeast)) continue
             // ownLifeDamaged・opponentDrewByEffect：発生源の種別（eventInfo.causeType）で絞る。種別が取れなければ発火しない
             if ((event === "ownLifeDamaged" || event === "opponentDrewByEffect") && effect.sourceTypes !== undefined) {

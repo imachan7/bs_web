@@ -21,6 +21,7 @@ import { matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
 import { nexusRuleZone } from "../../../../shared/rules/constraints"
 import { isAllowedRuleCounter } from "./timedEffectCombo"
 import { registerZoneSpiritEffectTax } from "../effectTax"
+import { placeNameContainsAs } from "../state/continuousConditions"
 import { askRedirectOrKagemusha, tenmaKagemushaHandCandidates } from "../kagemusha"
 import { separateBravesLostCondition } from "../braveConditionGate"
 export { isAllowedRuleCounter, timedEffectComboError } from "./timedEffectCombo"
@@ -1714,6 +1715,7 @@ const placeTimedEffect: ActionHandler<"timedEffect"> = (ctx, action) => {
         return
     }
     if (action.content.some((c) => c.type === "zoneSpiritEffectTax")) { registerZoneSpiritEffectTax(ctx.state, ctx.owner, ctx.opp, ctx.sourceName, action, (e) => recordFrom(ctx, e)); return }
+    if (action.content.some((c) => c.type === "nameContainsAs")) { placeNameContainsAs(ctx.state, ctx.owner, ctx.opp, ctx.sourceName, action, (e) => recordFrom(ctx, e)); refreshLevelAsOverrides(ctx.state); return }
     if (action.content.some((c) => c.type === "trashCoreReturnCap" || c.type === "trashCoreReturnMinus")) {
         placeTrashCoreReturnCap(ctx, action)
         return

@@ -13,7 +13,7 @@ import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
 import { notifyTrashGained } from "./rebirth"
 import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
-import { battlers, effectSources, handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
+import { battlers, effectSources, hostsOf, handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
 import { grandwalkerCoresProtected } from "../../../shared/rules/coreGate"
 import { normalCoresOn } from "./soulCore"
@@ -333,8 +333,10 @@ function guardCandidates(
                 continue
             }
             if (effect.cost === "selfToDeckBottom") {
-                if (!battlers(player).some((s) => s.instanceId === source.instanceId)) continue
-                if (bounceDenial(state, targetPid, source, "deckBottom", true) !== null) continue
+                if (effect.oncePerGameByName === true && (player.usedOncePerGameNames ?? []).includes(data.name)) continue
+                const targetSpirit = source.braveCombined ? hostsOf(player, source)[0] : source
+                if (!targetSpirit || !battlers(player).some((s) => s.instanceId === targetSpirit.instanceId)) continue
+                if (bounceDenial(state, targetPid, targetSpirit, "deckBottom", true) !== null) continue
                 list.push({
                     kind: "selfToDeckBottom",
                     source,
@@ -667,11 +669,16 @@ function applyGuardCandidate(
         return { kind: "guarded" }
     }
     if (c.kind === "selfToDeckBottom") {
-        if (!battlers(player).some((s) => s.instanceId === c.source.instanceId)) return { kind: "none" }
-        if (bounceDenial(state, targetPid, c.source, "deckBottom", true) !== null) return { kind: "none" }
+        if (c.effect.oncePerGameByName === true && (player.usedOncePerGameNames ?? []).includes(c.name)) return { kind: "none" }
+        const targetSpirit = c.source.braveCombined ? hostsOf(player, c.source)[0] : c.source
+        if (!targetSpirit || !battlers(player).some((s) => s.instanceId === targetSpirit.instanceId)) return { kind: "none" }
+        if (bounceDenial(state, targetPid, targetSpirit, "deckBottom", true) !== null) return { kind: "none" }
         noteCoverage(c.effect, "lifeDamageDeckMillGuard")
-        returnSpiritToDeckBottom(state, targetPid, c.source, c.name)
-        log(state, `${player.name}は${c.name}をデッキの下に戻し、ライフの減少を防いだ。`)
+        if (c.effect.oncePerGameByName === true) {
+            ;(player.usedOncePerGameNames ??= []).push(c.name)
+        }
+        returnSpiritToDeckBottom(state, targetPid, targetSpirit, c.name)
+        log(state, `${player.name}は${getCard(targetSpirit.cardId).name}をデッキの下に戻し、ライフの減少を防いだ。`)
         return { kind: "guarded" }
     }
     if (c.kind === "discardSelfKourinOrigin") {

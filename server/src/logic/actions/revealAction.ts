@@ -73,30 +73,42 @@ function takeOwnBurst(state: GameState, holderPid: PlayerId, effectOwnerPid: Pla
 // nameAsGrant includeZones（BS29-068 翡翠の老木 Lv2）／selfInZones（F32。BSC19-014-1）：ゾーンにあるスピリットカードに付いた
 // 「カード名に『◯◯』が入っているものとして扱う」付与名の一覧。フィールド側は continuous.ts が読む。
 // 系統フィルタは印刷の系統で判定する（ゾーンのカードにインスタンスは無い）
-export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string): string[] {
+export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string, zone?: "hand" | "other" | "revealed" | "trash"): string[] {
     const card = getCard(cardId)
-    if (card.type !== "spirit") return []
     const out: string[] = []
-    // F32（BSC19-014-1）・C13A-1（CB13-004(A)・Q14104）：ゾーン（カード状態）での名前扱い
-    for (const effect of card.effects) {
-        if (effect.kind === "cardStateNameAs") {
-            noteCoverage(effect, "cardStateNameAs")
-            if (!out.includes(effect.name)) out.push(effect.name)
-            continue
-        }
-        if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
-        noteCoverage(effect, "nameAsGrant")
-        if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
-    }
-    for (const source of effectSources(state, pid)) {
-        const level = currentLevel(source).level
-        for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
-            if (!entryActive(state, pid, source, effect, level)) continue
-            if (effect.familyFilter !== undefined) {
-                if (!cardHasFamily(state, pid, card, effect.familyFilter)) continue
+    if (card.type === "spirit") {
+        // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いは、ゾーンにあるときも効く
+        for (const effect of card.effects) {
+            // C13A-1（CB13-004(A)・Q14104）：カードの状態のときだけの名前扱い
+            if (effect.kind === "cardStateNameAs") {
+                noteCoverage(effect, "cardStateNameAs")
+                if (!out.includes(effect.name)) out.push(effect.name)
+                continue
             }
+            if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
+            noteCoverage(effect, "nameAsGrant")
             if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+        }
+        for (const source of effectSources(state, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "nameAsGrant" || effect.includeZones !== true) continue
+                if (!entryActive(state, pid, source, effect, level)) continue
+                if (effect.familyFilter !== undefined) {
+                    if (!cardHasFamily(state, pid, card, effect.familyFilter)) continue
+                }
+                if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)
+            }
+        }
+    }
+    if (zone === "trash") {
+        for (const rec of state.timedEffects) {
+            if (rec.target.kind !== "player" || rec.target.pid !== pid) continue
+            for (const item of rec.content) {
+                if (item.type !== "nameContainsAs" || !item.zones.includes("trash")) continue
+                if (!cardHasFamily(state, pid, card, item.family)) continue
+                if (!out.includes(item.nameContains)) out.push(item.nameContains)
+            }
         }
     }
     return out
@@ -133,7 +145,7 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
     if (pick.differentNameFromSelf === true && selfCardId !== undefined && card.name === getCard(selfCardId).name) return false
     if (pick.nameExcludes !== undefined && card.name === pick.nameExcludes) return false
     if (pick.name !== undefined) {
-        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id, zone) : []
         if (card.name !== pick.name && !granted.includes(pick.name)) return false
     }
     if (pick.cardType !== undefined) {
@@ -193,12 +205,12 @@ export function matchesPick(id: string, pick: CardPick | undefined, costOverride
         // （BS29-068。フィールド側の付与名は cardNameContains が読むが、ゾーンのカードには
         // インスタンスが無いのでここで見る）
         const needles = Array.isArray(pick.nameIncludes) ? pick.nameIncludes : [pick.nameIncludes]
-        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id, zone) : []
         if (!needles.some((n) => card.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.nameNotContains !== undefined) {
         const needles = Array.isArray(pick.nameNotContains) ? pick.nameNotContains : [pick.nameNotContains]
-        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id) : []
+        const granted = state !== undefined && pid !== undefined ? grantedZoneNames(state, pid, id, zone) : []
         if (needles.some((n) => card.name.includes(n) || granted.some((g) => g.includes(n)))) return false
     }
     if (pick.team !== undefined && !([] as string[]).concat(pick.team).some((t) => cardHasTeam(card, t))) return false

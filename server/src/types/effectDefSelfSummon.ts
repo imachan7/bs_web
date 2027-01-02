@@ -86,7 +86,7 @@ export type EffectDefSelfSummon =
           then?: EffectAction // 召喚に成功したときに続けて解決する効果
           reviveDestroyedIfName?: { name: string; rested: boolean } // 召喚に成功したあと、破壊待機中の元スピリットが指定名（完全一致）ならフィールドに残す（BSC26 F4・BSC26-026）
           reviveAllDestroyedOwn?: { rested: boolean; optional: boolean } // 召喚に成功したあと、破壊待機中の自分のスピリットすべてを rested 状態でフィールドに残す（optional:true なら任意確認。CB01 FC1-4c・CB01-038-2）
-          reviveOneDestroyedOwn?: { filter: ResolvedTargetFilter } // 召喚に成功したあと、破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態（疲労／回復そのまま）でフィールドに残す（BS49-038-1）。同時破壊で複数いれば持ち主が1体選ぶ
+          reviveOneDestroyedOwn?: { filter: ResolvedTargetFilter; rested?: never } | { filter: ResolvedTargetFilter; rested: true } // 召喚に成功したあと、破壊待機中の自分のスピリットで filter に合う1体を持ち主が選んで同じ状態（疲労／回復そのまま）でフィールドに残す（BS49-038-1）。同時破壊で複数いれば持ち主が1体選ぶ
           returnOneLeavingOwnToHand?: { filter: ResolvedTargetFilter } // 召喚に成功したあと、フィールドを離れる待機中（破壊・消滅・戻し）の自分のスピリットで filter に合う1体を持ち主が選んで手札に戻す（F3435-24・BSC35-XXA01・Q12447）。複数いれば持ち主が1体選ぶ
           oncePerTurnByName?: true // 「この効果はターンに1回しか使えない」（同名カード単位。SD53-004・Q17180）
           uniqueByName?: never

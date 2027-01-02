@@ -236,7 +236,7 @@ function checkLentEffects(
         // （fieldEvent は action 持ちだが、lentOnly を書けば仮想発生源からのみ発火する貸与効果になる。
         //  levels を null 以外で書くと仮想発生源は Lv0 なので**無言で一度も発火しない**）
         const lentOnlyEntry = isLentOnly(e)
-        if (!lentOnlyEntry && (ACTION_BEARING_KINDS.has(e.kind ?? "") || e.kind === "keyword")) continue
+        if (!lentOnlyEntry && (ACTION_BEARING_KINDS.has(e.kind ?? "") || e.kind === "keyword" || e.kind === "trashReturnAtStep")) continue
         if (!lentOnlyEntry && hasExplicitLentOnly) continue
 
         // §2.2: levels が null 以外だと、仮想発生源の currentLevel が 0 のため

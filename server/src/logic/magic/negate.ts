@@ -13,7 +13,7 @@ import { noteCoverage, noteKeyword } from "../../../../shared/coverage"
 import type { CardData, CardInstance, PendingChoice, EffectDef, GameState, PlayerId } from "../../type"
 import { currentLevel, findInstanceAnywhere, getCard, log, opponentOf, pushResumeFrames, suspend } from "../GameState"
 import { grandwalkerAbilities, grandwalkerDomainBlockedFor, grandwalkerTakeableCores, nexusKindRules } from "../../../../shared/rules/grandwalker"
-import { accelEffectiveColors, effectiveCost, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
+import { accelEffectiveColors, currentSummonCost, effectiveCost, findAccelFreeGrant, handAbilityEffectiveCost, magicEffectiveColors } from "../../../../shared/cost"
 import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isAttacking, isMagicCard, isVirtualSource, selfHostOf, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, costPayPlan, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
@@ -133,7 +133,7 @@ function grandwalkerDomainNegateCandidates(
         for (const { source, effect: e } of grandwalkerAbilities(player, gw, "domain")) {
             if (e.kind !== "magicNegate") continue
             if (e.handUseNegate !== undefined) {
-                if (!handUseNegateApplies(e.handUseNegate, useZone, card, isFlash) || handUseKind === "burst") continue
+                if (!handUseNegateApplies(e.handUseNegate, useZone, card, isFlash, state, opponentOf(defenderPid)) || handUseKind === "burst") continue
             } else {
                 if (handUseKind === "burst" && !e.alsoBurst) continue
                 if (handUseKind === "accel" && !e.alsoAccel) continue
@@ -155,14 +155,22 @@ function grandwalkerDomainNegateCandidates(
 
 // handUseNegate の範囲判定（1か所に集約）：出どころ・印刷コスト上限（Q7867）・フラッシュ効果限定（BS50-X03）
 export function handUseNegateApplies(
-    scope: { zones: "hand" | "handOrTegamoto"; maxCardCost: number | null; flashOnly?: true },
+    scope: { zones: "hand" | "handOrTegamoto"; maxCardCost: number | null; flashOnly?: true; useCurrentCost?: true },
     useZone: "hand" | "tegamoto" | undefined,
     card: CardData,
     isFlash?: boolean,
+    state?: GameState,
+    casterPid?: PlayerId,
 ): boolean {
     if (useZone === undefined) return false
     if (scope.zones === "hand" && useZone !== "hand") return false
-    if (scope.maxCardCost !== null && card.cost > scope.maxCardCost) return false
+    if (scope.maxCardCost !== null) {
+        const cardCost =
+            scope.useCurrentCost === true && state !== undefined && casterPid !== undefined
+                ? currentSummonCost(state, casterPid, card, useZone === "tegamoto" ? "other" : "hand")
+                : card.cost
+        if (cardCost > scope.maxCardCost) return false
+    }
     if (scope.flashOnly === true && isFlash !== true) return false
     return true
 }
@@ -286,7 +294,7 @@ export function findMagicNegateSource(
             if (opts?.declinedNegateKeys?.includes(`${inst.instanceId}:${effect.id}`)) continue
             if (effect.handUseNegate !== undefined) {
                 // BS47-X09／BS49-X05：相手が手札（BS49-X05 は手元も）のカードを使用したときのみ。トラッシュ・バースト/【Uハンド】は対象外
-                if (!handUseNegateApplies(effect.handUseNegate, opts?.useZone, card, opts?.isFlash) || handUseKind === "burst") continue
+                if (!handUseNegateApplies(effect.handUseNegate, opts?.useZone, card, opts?.isFlash, state, casterPid) || handUseKind === "burst") continue
             } else {
                 if (handUseKind === "burst" && !effect.alsoBurst) continue
                 if (handUseKind === "accel" && !effect.alsoAccel) continue
@@ -370,6 +378,13 @@ export function findMagicNegateSource(
                     matchesPick(id, pick, undefined, inst.cardId, state, defenderPid, "trash"),
                 )
                 if (matching.length < count) continue
+            } else if ("discardOwnTegamoto" in effect.cost) {
+                // C13B-15（CB13-X03）：自分の手元の pick に合うカードが count 枚未満なら使えない
+                const { pick, count } = effect.cost.discardOwnTegamoto
+                const matching = state.players[defenderPid].tegamoto.filter((id) =>
+                    matchesPick(id, pick, undefined, inst.cardId, state, defenderPid, "other"),
+                )
+                if (matching.length < count) continue
             } else if ("moveKourinOrigin" in effect.cost) {
                 const move = effect.cost.moveKourinOrigin
                 if (isMoveKourinOriginAdd(move)) {
@@ -405,7 +420,7 @@ export function findMagicNegateSource(
             if (effect.kind !== "magicNegate" || effect.fromHand === undefined) continue
             if (opts?.declinedNegateKeys?.includes(`hand:${handIndex}:${cardId}:${effect.id}`)) continue
             if (effect.handUseNegate !== undefined) {
-                if (!handUseNegateApplies(effect.handUseNegate, opts?.useZone, card, opts?.isFlash) || handUseKind === "burst") continue
+                if (!handUseNegateApplies(effect.handUseNegate, opts?.useZone, card, opts?.isFlash, state, casterPid) || handUseKind === "burst") continue
             } else {
                 if (handUseKind === "burst" && !effect.alsoBurst) continue
                 if (handUseKind === "accel" && !effect.alsoAccel) continue
@@ -610,6 +625,25 @@ export function payMagicNegate(
             inst.instanceId,
         )
         log(state, `${getCard(inst.cardId).name}：自分のトラッシュのカード${count}枚をゲームから除外した。`)
+    } else if ("discardOwnTegamoto" in effect.cost) {
+        // C13B-15（CB13-X03）：破棄する count 枚は持ち主が選ぶ（moveCards の選択UIを共用）
+        const { pick, count } = effect.cost.discardOwnTegamoto
+        resolveAction(
+            state,
+            pid,
+            inst,
+            { type: "moveCards", from: "tegamoto", dest: "trash", count, pick, exact: true },
+            undefined,
+            undefined,
+            getCard(inst.cardId).type,
+            undefined,
+            undefined,
+            inst.cardId,
+            undefined,
+            undefined,
+            inst.instanceId,
+        )
+        log(state, `${getCard(inst.cardId).name}：自分の手元のカード${count}枚を破棄した。`)
     } else if ("moveKourinOrigin" in effect.cost) {
         const move = effect.cost.moveKourinOrigin
         if (isMoveKourinOriginAdd(move)) {

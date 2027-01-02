@@ -1,0 +1,402 @@
+[
+  {
+    "cardId": "CB13-078",
+    "name": "滅びの道",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "purple",
+      "green",
+      "white",
+      "yellow",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "自分の効果でデッキからオープンされたこのカードは、自分のフィールドに置ける。\n【タイプ：フィールド】\n(フィールドにある間、次の効果すべてを発揮する)\n■お互いの創界神ネクサスすべてのシンボルを0にする。\n■お互いの系統：「CB」/「ガンダムマイスター」を持つ本来のコストが2/3のスピリット/ブレイヴ/ネクサスすべての効果は発揮されず、シンボルを0にする。\nフラッシュ：\nブレイヴのコストを無視して、コスト3以下の相手のスピリット4体を破壊する。\nその後、このカードを自分のフィールドに置く。",
+    "typeTags": [
+      "フィールド"
+    ],
+    "effects": [
+      {
+        "id": "CB13-078-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own"
+        },
+        "timing": "immediate",
+        "dest": "fieldMagic",
+        "optional": true
+      },
+      {
+        "id": "CB13-078-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "constraint": {
+          "type": "nexusSymbolsZero",
+          "side": "both",
+          "target": [
+            "grandwalker"
+          ]
+        }
+      },
+      {
+        "id": "CB13-078-e3",
+        "kind": "effectStop",
+        "levels": null,
+        "stop": {
+          "side": "both",
+          "kinds": [
+            "spirit",
+            "brave",
+            "nexus"
+          ],
+          "family": [
+            "CB",
+            "ガンダムマイスター"
+          ],
+          "printedCostIn": [
+            2,
+            3
+          ],
+          "symbolsZero": true
+        }
+      },
+      {
+        "id": "CB13-078-e4",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 4,
+              "filter": {
+                "costIgnoringBraves": {
+                  "max": 3
+                }
+              }
+            },
+            {
+              "type": "placeSelfOnField"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-079",
+    "name": "俺たちがガンダムだ",
+    "type": "magic",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [],
+    "levels": [],
+    "symbol": [],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のエンドステップに手札に戻せる。\nこの効果はターンに1回しか使えない。\nフラッシュ：\nこのターンの間、系統：「CB」/「ガンダムマイスター」を持つ、自分のトラッシュのカードと自分のスピリットすべては、カード名に「ガンダム」を含むものとして扱う。\nその後、このターンの間、カード名に「ガンダム」を含む自分のスピリットすべてに“『このスピリットのアタック時』相手は効果でアタックステップを終了できない”を与える。",
+    "effects": [
+      {
+        "id": "CB13-079-e1",
+        "kind": "trashReturnAtStep",
+        "step": "end",
+        "turn": "own",
+        "optional": true,
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "CB13-079-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "content": [
+                {
+                  "type": "nameContainsAs",
+                  "zones": [
+                    "field",
+                    "trash"
+                  ],
+                  "family": [
+                    "CB",
+                    "ガンダムマイスター"
+                  ],
+                  "nameContains": "ガンダム"
+                }
+              ]
+            },
+            {
+              "type": "lendSelfThisTurn"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-079-e3",
+        "kind": "globalConstraint",
+        "levels": null,
+        "phase": "attack",
+        "turn": "own",
+        "condition": {
+          "ownAttackerMatches": {
+            "nameContains": "ガンダム"
+          }
+        },
+        "constraint": {
+          "type": "cantEndAttackStepByEffect",
+          "side": "opponent"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-X01",
+    "name": "シナンジュ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nこのターンの間、系統：「袖付き」を持つ自分のスピリットすべては相手の効果を受けない。\nLv1･Lv2『自分のアタックステップ』\n自分のスピリットがブロックされたとき、このスピリットは回復する。\n【合体中】Lv2『自分のアタックステップ』\nカード名：「フル・フロンタル」との合体中、このスピリットのシンボルを赤シンボル3つにする。",
+    "effects": [
+      {
+        "id": "CB13-X01-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "all": true,
+          "filter": {
+            "family": "袖付き"
+          },
+          "content": [
+            {
+              "type": "immune"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-X01-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritBlocked",
+        "levels": [
+          1,
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "selfMode": "source",
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "CB13-X01-e3",
+        "kind": "symbolFix",
+        "levels": [
+          2
+        ],
+        "whileCombined": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "target": "self",
+        "condition": {
+          "combinedWithName": "フル・フロンタル"
+        },
+        "symbols": [
+          "red",
+          "red",
+          "red"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB13-X03",
+    "name": "プロヴィデンスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 8,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 13000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 16000
+      }
+    ],
+    "symbol": [
+      "white",
+      "white"
+    ],
+    "flash": false,
+    "rarity": "X",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv1･Lv2･Lv3\nフラッシュ『お互いのアタックステップ』\n2コスト支払うことで、このターンの間、相手のスピリットすべてのコストを-1する。\nその後、コスト7以下の相手のスピリット1体を手札に戻す。\nLv2･Lv3『お互いのアタックステップ』\n相手が手札のコスト5以下のカードを使用したとき、その効果発揮前に、自分の手元の系統：「ザフト」を持つカード1枚を破棄することで、ただちにその効果を無効にする。",
+    "effects": [
+      {
+        "id": "CB13-X03-e1",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "sourceMaxCost": 7
+      },
+      {
+        "id": "CB13-X03-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "cost": {
+          "reserveToTrash": 2
+        },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "opponent",
+              "all": true,
+              "content": [
+                {
+                  "type": "cost",
+                  "amount": -1
+                }
+              ]
+            },
+            {
+              "type": "return",
+              "to": "hand",
+              "count": 1,
+              "filter": {
+                "cost": {
+                  "max": 7
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-X03-e3",
+        "kind": "magicNegate",
+        "levels": [
+          2,
+          3
+        ],
+        "phase": "attack",
+        "handUseNegate": {
+          "zones": "hand",
+          "maxCardCost": 5,
+          "useCurrentCost": true
+        },
+        "cost": {
+          "discardOwnTegamoto": {
+            "pick": {
+              "family": "ザフト"
+            },
+            "count": 1
+          }
+        }
+      }
+    ]
+  }
+]

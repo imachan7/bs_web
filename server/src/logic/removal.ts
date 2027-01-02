@@ -672,7 +672,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
                     revive
                         ? { then: { type: "reviveDestroyedByHandSummonInternal" as const, targetInstanceId: inst.instanceId, rested: reviveOpt.rested, sourceName: getCard(cardId).name } }
                         : cause === "destroy" && reviveOneOpt !== undefined
-                          ? { then: { type: "reviveOneDestroyedByHandSummonInternal" as const, filter: reviveOneOpt.filter, sourceName: getCard(cardId).name } }
+                          ? { then: { type: "reviveOneDestroyedByHandSummonInternal" as const, filter: reviveOneOpt.filter, sourceName: getCard(cardId).name, rested: reviveOneOpt.rested === true } }
                           : cause === "destroy" && reviveAllOpt !== undefined
                             ? { then: { type: "reviveAllDestroyedByHandSummonInternal" as const, rested: reviveAllOpt.rested, optional: reviveAllOpt.optional, sourceName: getCard(cardId).name } }
                           : returnOneOpt !== undefined

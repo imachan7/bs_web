@@ -203,11 +203,25 @@ export type EffectDefCost =
                 levels: number[] | null
                 pick: CardPick
                 phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
-                // 「この効果はターンに1回しか使えない」＝カード名ごと。個体ごと（「ターンに1回、〜」）のカードはまだ無いので書けない
                 oncePerTurn: true
                 onceScope: "name"
             }
       ))
+    | {
+          id: string
+          kind: "summonPrelude" // C13B-9（CB13-070 Lv2）：場の発生源を選んで使うことで、召喚するカードの軽減シンボルすべてを満たす（個体ごとターン1回：Q23847）
+          scope: "field"
+          levels: number[] | null
+          pick: CardPick
+          fromHandOnly: true
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          condition: AuraCondition
+          action?: never
+          onFreeSummon: "skip"
+          reduceBy: { kind: "fillAllReduction" }
+          oncePerTurn: true
+          onceScope?: never // 個体ごとにターン1回（名前スコープでない）
+      }
     | {
           id: string
           kind: "nexusCostMillPay" // 発生源が場にありレベル有効の間、持ち主はネクサスの配置コストを「コスト1につきデッキ上から1枚破棄」で支払える（コアは払えない）。

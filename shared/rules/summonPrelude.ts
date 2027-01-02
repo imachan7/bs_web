@@ -14,6 +14,7 @@ import { matchesTarget } from "./targetFilter"
 import { handGainDenial } from "./handGate"
 import { canDiscardHand } from "./constraints"
 import { matchesPick } from "./cardPick"
+import { checkAuraCondition } from "./bp"
 
 export type { SummonPreludeTarget }
 export type SummonPreludeEffect = Extract<EffectDef, { kind: "summonPrelude" }>
@@ -38,7 +39,7 @@ export type SummonPreludeSpec = {
     sourceInstanceId: string | null
     sourceCardId: string
     sourceName: string
-    op: "destroy" | "exhaust" | "moveCards" | "placeCores" | "discard" | "takeGrandwalkerCores"
+    op: "destroy" | "exhaust" | "moveCards" | "placeCores" | "discard" | "takeGrandwalkerCores" | "fillAllReduction"
     side: "own" | "opponent"
     candidateIds: string[]
     minCount: number
@@ -66,13 +67,24 @@ export function activeSummonPreludes(board: Board, pid: PlayerId, cardId: string
         const level = currentLevel(source).level
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "summonPrelude" || effect.scope !== "field") continue
-            if (effect.oncePerTurn && board.players[pid].onceByNameUsed?.[card(source.cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn) continue
+            if (effect.oncePerTurn) {
+                if (effect.onceScope === "name") {
+                    if (board.players[pid].onceByNameUsed?.[card(source.cardId).name + effect.id.slice(effect.id.lastIndexOf("-e"))] === board.turn) continue
+                } else {
+                    if (source.summonPreludeUsedTurn?.[effect.id] === board.turn) continue
+                }
+            }
+            if (effect.reduceBy.kind === "fillAllReduction") {
+                if (summoned.reduction.length === 0) continue
+                if (origin?.zone !== "hand") continue
+            }
             if (!entryActive(board, pid, source, effect, level)) continue
             if (effect.phaseTurn) {
                 if (effect.phaseTurn.phase !== board.phase) continue
                 if (effect.phaseTurn.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.phaseTurn.turn === "opponent" && pid === board.turnPlayer) continue
             }
+            if ("condition" in effect && effect.condition !== undefined && !checkAuraCondition(board, pid, effect.condition, source)) continue
             if (!cardMatchesSummonPick(summoned, effect.pick, board, pid)) continue
             out.push({ effect, sourceInstanceId: source.instanceId, sourceCardId: source.cardId })
         }
@@ -144,9 +156,29 @@ export function summonPreludeSpecs(board: Board, pid: PlayerId, cardId: string, 
     const specs: SummonPreludeSpec[] = []
     for (const entry of activeSummonPreludes(board, pid, cardId, origin)) {
         const { effect, sourceInstanceId, sourceCardId } = entry
-        const action = effect.action
         const { sourceCard, sourceColors, sourceInst } = preludeSourceInfo(board, pid, sourceCardId, sourceInstanceId)
         const sourceName = sourceCard.name
+        if (effect.reduceBy.kind === "fillAllReduction") {
+            if (sourceInstanceId === null) continue
+            specs.push({
+                effectId: effect.id,
+                sourceInstanceId,
+                sourceCardId,
+                sourceName,
+                op: "fillAllReduction",
+                side: "own",
+                candidateIds: [sourceInstanceId],
+                minCount: 0,
+                maxCount: 1,
+                optional: true,
+                reduceBy: effect.reduceBy,
+                effect,
+                prompt: `${sourceName}：軽減シンボルすべてを満たしますか？（ターンに1回）`,
+            })
+            continue
+        }
+        const action = effect.action
+        if (action === undefined) continue
         if (action.type === "destroy") {
             const side: "own" | "opponent" = action.side === "own" ? "own" : "opponent"
             const targetPid = side === "own" ? pid : oppPid
@@ -488,6 +520,21 @@ export function freeSummonPreludeSetCost(board: Board, pid: PlayerId, cardId: st
     return result
 }
 
+// 選んだ preludeTargets に「軽減シンボルすべてを満たす」（fillAllReduction）が含まれるか
+export function summonPreludeFillAllReduction(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    targets: SummonPreludeTarget[] | undefined,
+    origin?: SummonOrigin,
+): boolean {
+    for (const spec of summonPreludeSpecs(board, pid, cardId, origin)) {
+        if (spec.reduceBy.kind !== "fillAllReduction") continue
+        if (preludeTargetOf(spec, targets).length > 0) return true
+    }
+    return false
+}
+
 // 選んだ preludeTargets によって下がる召喚コストの合計
 export function summonPreludeReduction(
     board: Board,
@@ -500,7 +547,7 @@ export function summonPreludeReduction(
     const oppPid: PlayerId = pid === "p1" ? "p2" : "p1"
     let total = 0
     for (const spec of summonPreludeSpecs(board, pid, cardId, origin)) {
-        if (spec.reduceBy.kind === "setCost") continue
+        if (spec.reduceBy.kind === "setCost" || spec.reduceBy.kind === "fillAllReduction") continue
         const ids = preludeTargetOf(spec, targets)
         if (ids.length === 0) continue
         if (spec.reduceBy.kind === "perCount") {
@@ -636,6 +683,7 @@ export function summonCostWithPrelude(
             : opts.costOverride === undefined
               ? setCost
               : Math.min(opts.costOverride, setCost)
+    const forceFullReduction = summonPreludeFillAllReduction(board, pid, cardId, targets, origin)
     const eff = effectiveCost(
         afterBoard,
         pid,
@@ -644,7 +692,7 @@ export function summonCostWithPrelude(
         opts.exReductionSymbols ?? [],
         false,
         opts.fromHand ?? true,
-        false,
+        forceFullReduction,
         opts.origin,
         mergedCostOverride,
         false,
@@ -708,7 +756,7 @@ export function minCostWithSummonPrelude(
                     instanceIds: spec.candidateIds.slice(0, spec.maxCount),
                 })
             }
-        } else if (spec.reduceBy.kind === "perCount" || spec.reduceBy.kind === "fixed") {
+        } else if (spec.reduceBy.kind === "perCount" || spec.reduceBy.kind === "fixed" || spec.reduceBy.kind === "fillAllReduction") {
             const ids = spec.candidateIds.slice(0, spec.maxCount)
             bestTargets.push({
                 effectId: spec.effectId,

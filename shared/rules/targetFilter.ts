@@ -21,7 +21,7 @@ import { activeConstraints, cantBlockEffectReason, hasTimedUnblockable, heavyArm
 import { isImajinBrave } from "./imajin"
 import { isSagaBrave } from "./sagaBrave"
 import { isTrashWaiting } from "./waiting"
-import { familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
+import { cardHasFamily, familiesSuppressed, grantedSpiritSoulColors, matchesFamilyFilter, spiritHasFamily, spiritHasKeyword, spiritHasKeywordOrLabel, spiritHasKeywordNameContaining } from "./keywordState"
 import { bravesOf, cardHasTeam, currentLevel, effectActiveAtLevel, instAllCosts, instBaseCost, instCostWithoutBraves, instColors, hasAtLeastColors, isOnlyColor, instHasColor, instFamilies, instHasNoEffectsExceptAccel, instHasTriggerEffect, instInShinkaihoState, instIsCombined, instIsVanilla, instKind, instTeams, selfHostOf, staticKeywordCount } from "./level"
 import { instanceSymbolCount, reductionColorCount } from "./symbols"
 import { headingRewritesOn } from "./effectHeading"
@@ -487,9 +487,21 @@ export function cardNameIs(inst: CardInstance, name: string): boolean {
 // kind:"trashNameAs"（トラッシュにある間だけ別名としても扱う。BS10-056蒼天大聖モンゴクウ）を持つカードは
 // その名前でも一致する。トラッシュのカード名を照合する呼び出し側はすべてこれを通すこと
 // （直接 getCard(cardId).name.includes(...) を書くと trashNameAs が無言ですり抜ける）
-export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean): boolean {
+export function trashCardNameMatches(cardId: string, needle: string, board?: Board, exact?: boolean, pid?: PlayerId): boolean {
     const c = card(cardId)
     if (exact ? c.name === needle : c.name.includes(needle)) return true
+    if (board !== undefined) {
+        // C13B-14（CB13-079）：プレイヤー対象の期間つき名前付与（トラッシュのカードすべてが対象）
+        for (const rec of board.timedEffects) {
+            if (rec.target.kind !== "player") continue
+            if (pid !== undefined && rec.target.pid !== pid) continue
+            for (const item of rec.content) {
+                if (item.type !== "nameContainsAs" || !item.zones.includes("trash")) continue
+                if (!cardHasFamily(board, rec.target.pid, c, item.family)) continue
+                if (exact ? item.nameContains === needle : item.nameContains.includes(needle)) return true
+            }
+        }
+    }
     if (board !== undefined && trashCardEffectsDisabled(board, cardId)) return false
     const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")

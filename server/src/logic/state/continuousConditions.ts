@@ -4,12 +4,14 @@ import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
 import { countEffectCounter } from "../EffectModules"
-import type { CardInstance, EffectDef, GameState, PlayerId } from "../../type"
+import type { CardInstance, EffectAction, EffectDef, GameState, PlayerId } from "../../type"
 import { unknownCondition } from "../../../../shared/unknownCondition"
-import { getCard, opponentOf } from "../GameState"
-import { entryConditionMet } from "../../../../shared/rules/effectStop"
+import { currentLevel, getCard, log, opponentOf } from "../GameState"
+import { entryActive, entryConditionMet } from "../../../../shared/rules/effectStop"
+import { continuousEffectReaches } from "../../../../shared/rules/resistance"
+import { noteCoverage } from "../../../../shared/coverage"
 import { matchesPick } from "../actions/revealAction"
-import { checkAuraCondition, instHasColor, cardNameContains, cardNameIs, isCombinedWithSymbollessBrave, matchesTarget, fieldCandidates, spiritHasFamily, opponentFieldColorCount, ownAllSpiritsHaveFamily, ownAllUltimatesHaveFamily, ownFieldOnlySelfAndNamed, ownSymbolColorCount, ownTeamAtLeast, rokutenSymbolColorCount } from "../../../../shared/rules"
+import { bravesOf, checkAuraCondition, effectSources, instColors, instHasColor, cardNameContains, cardNameIs, isCombinedWithSymbollessBrave, matchesFamilyFilter, matchesTarget, fieldCandidates, spiritHasFamily, opponentFieldColorCount, ownAllSpiritsHaveFamily, ownAllUltimatesHaveFamily, ownFieldOnlySelfAndNamed, ownSymbolColorCount, ownTeamAtLeast, rokutenSymbolColorCount } from "../../../../shared/rules"
 
 // kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
 // 判定を書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（count 軸）を見るために渡す。
@@ -85,7 +87,9 @@ export function symbolFixConditionMet(
         return player.field.spirits.some((s) => isAttacking(state, s.instanceId) && cardNameIs(s, cond.ownSpiritNameAttacking))
     } else if ("grandwalkers" in cond) {
         return grandwalkersCondMet(state, pid, source, cond.grandwalkers)
-    } else if ("count" in cond) {
+    } else if ("combinedWithName" in cond) {
+        return bravesOf(player, source).some((b) => cardNameIs(b, cond.combinedWithName))
+    } else if ("count" in cond || "opponentCardMatches" in cond) {
         return checkAuraCondition(state, pid, cond, source)
     }
     const _exhaustive: never = cond
@@ -151,4 +155,79 @@ export function levelAsConditionMet(
     }
     const _exhaustive: never = cond
     return unknownCondition("levelAs", _exhaustive)
+}
+
+// C13B-3（CB13-078）：effectStop の symbolsZero:true 分を symbolsZeroContinuous に書き戻す
+export function applyEffectStopSymbolsZero(state: GameState): void {
+    for (const sourcePid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, sourcePid)) {
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "effectStop") continue
+                if (effect.stop.side !== "both" || !("printedCostIn" in effect.stop) || effect.stop.symbolsZero !== true) continue
+                if (!entryActive(state, sourcePid, source, effect, level)) continue
+                const src = {
+                    pid: sourcePid,
+                    type: getCard(source.cardId).type,
+                    colors: instColors(source),
+                    instanceId: source.instanceId,
+                    cardId: source.cardId,
+                }
+                for (const pid of ["p1", "p2"] as PlayerId[]) {
+                    const field = state.players[pid].field
+                    for (const inst of [...field.spirits, ...field.combinedBraves, ...field.nexuses]) {
+                        const c = getCard(inst.cardId)
+                        const kind: "spirit" | "brave" | "nexus" | null =
+                            c.type === "spirit" ? "spirit" : c.type === "brave" ? "brave" : c.type === "nexus" ? "nexus" : null
+                        if (kind === null || !effect.stop.kinds.includes(kind)) continue
+                        if (!effect.stop.printedCostIn.includes(c.cost)) continue
+                        if (!matchesFamilyFilter(state, pid, inst, effect.stop.family)) continue
+                        if (pid !== sourcePid && !continuousEffectReaches(state, pid, inst, src)) continue
+                        inst.symbolsZeroContinuous = true
+                        noteCoverage(effect, "effectStop")
+                    }
+                }
+            }
+        }
+    }
+}
+
+// C13B-14（CB13-079）：期間つき「カード名に nameContains を含むものとして扱う」をプレイヤー対象で登録する
+export function placeNameContainsAs(
+    state: GameState,
+    owner: PlayerId,
+    opp: PlayerId,
+    sourceName: string,
+    action: Extract<EffectAction, { type: "timedEffect" }>,
+    record: (entry: { content: Extract<EffectAction, { type: "timedEffect" }>["content"]; target: { kind: "player"; pid: PlayerId }; until: Extract<EffectAction, { type: "timedEffect" }>["duration"]; ownerPid: PlayerId }) => void,
+): void {
+    const content = action.content.filter((c) => c.type === "nameContainsAs")
+    if (content.length === 0) return
+    const pids: PlayerId[] = action.side === "both" ? ["p1", "p2"] : [action.side === "own" ? owner : opp]
+    for (const pid of pids) {
+        record({ content, target: { kind: "player", pid }, until: action.duration, ownerPid: owner })
+    }
+    const first = content[0]!
+    if (first.type === "nameContainsAs") {
+        log(state, `${sourceName}：このターンの間、対象のカードはカード名に「${first.nameContains}」を含むものとして扱う。`)
+    }
+}
+
+// C13B-14（CB13-079）：プレイヤー対象の期間つき nameContainsAs（zones に "field" を含む）を場のスピリットの namesAsContinuous へ書き戻す
+export function applyTimedNameContainsAs(state: GameState): void {
+    for (const rec of state.timedEffects) {
+        if (rec.target.kind !== "player") continue
+        const pid = rec.target.pid
+        const player = state.players[pid]
+        for (const c of rec.content) {
+            if (c.type !== "nameContainsAs" || !c.zones.includes("field")) continue
+            for (const spirit of player.field.spirits) {
+                if (!matchesFamilyFilter(state, pid, spirit, c.family)) continue
+                if (!spirit.namesAsContinuous) spirit.namesAsContinuous = []
+                if (!spirit.namesAsContinuous.includes(c.nameContains)) {
+                    spirit.namesAsContinuous.push(c.nameContains)
+                }
+            }
+        }
+    }
 }

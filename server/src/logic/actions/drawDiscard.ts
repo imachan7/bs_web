@@ -8,7 +8,7 @@ import { discardFromDeck } from "./mill"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./types"
 import { uniquePids } from "./types"
 import type { CardInstance, CardPick, CardType, Color, EffectAction, GameState, PlayerId } from "../../type"
-import { battlers, currentLevel, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
+import { battlers, currentLevel, effectSources, isBurstSetDiscardImmune } from "../../../../shared/rules/level"
 import { pierces, type Pierce } from "../../../../shared/rules/pierce"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { noteCoverage } from "../../../../shared/coverage"
@@ -35,15 +35,23 @@ import { vacateBurst } from "../burstSlot"
 // 発生源の色・種別で絞る。entryActive が phaseTurn（『自分のアタックステップ』）を読む。
 // 破棄される側が効果の持ち主のときだけ呼ぶ（「自分の手札」）。count:"all"・downTo は減らさない（呼び出し側）
 export function ownHandDiscardModFor(state: GameState, owner: PlayerId, srcColors: Color[] | undefined, srcType: CardType | undefined, srcExtraTypes?: CardType[]): number {
-    const player = state.players[owner]
     let mod = 0
-    for (const source of [...battlers(player), ...nexusInstances(player)]) {
+    for (const source of effectSources(state, owner)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "ownHandDiscardMod") continue
             if (!entryActive(state, owner, source, effect, level)) continue
             if (!srcColors?.includes(effect.color)) continue
             if (!effectSourceTypeMatches(effect.sourceTypes, srcType, srcExtraTypes ?? (state.currentEffectSource?.type === srcType ? state.currentEffectSource?.extraSourceTypes : undefined))) continue
+            if (effect.sourceFamily !== undefined) {
+                const ces = state.currentEffectSource
+                const req = ([] as string[]).concat(effect.sourceFamily)
+                const ok =
+                    ces?.families !== undefined
+                        ? req.some((f) => ces.families!.includes(f))
+                        : ces?.cardId !== undefined && req.some((f) => getCard(ces.cardId!).family.includes(f))
+                if (!ok) continue
+            }
             noteCoverage(effect, "ownHandDiscardMod")
             mod += effect.amount
         }
