@@ -17,6 +17,7 @@ import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
 import { byOpponentEffectOf, isOwnEffectsSuppressedByRemoval } from "./removal"
 import { collectNexusLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { ownDestroyedByOpponentHandItems } from "./tenseiHandSummon"
 
 // ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
 // after＝破壊がコミットで確定したときにだけ解決するアクション（「相手のネクサスを破壊したときドローする」等。
@@ -121,6 +122,7 @@ export function collectNexusDestructionItems(state: GameState, ownerPid: PlayerI
               },
           ]
         : []),
+        ...(byOpponentEffect ? ownDestroyedByOpponentHandItems(state, ownerPid, inst, inst.waiting?.event ?? inst.instanceId, inst.instanceId) : []),
     ]
     // 破壊されたネクサス自身は破壊待機状態でまだ場にいるので、そのネクサス自身が持つ形も走査に含まれる。
     // eventColors を渡さないと fieldEvent.colorFilter が常に外れる

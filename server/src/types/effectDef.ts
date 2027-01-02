@@ -279,6 +279,7 @@ type EffectDefBase =
           alsoInMainReserveOnly?: never
           discardHandCost?: never
           returnOwnSpiritFilter?: never
+          exhaustOwnNexusFilter?: never
           then?: never
           oncePerTurn?: never
           onceScope?: never
@@ -305,6 +306,7 @@ type EffectDefBase =
           alsoInMainReserveOnly?: never
           discardHandCost?: never
           returnOwnSpiritFilter?: never
+          exhaustOwnNexusFilter?: never
           then?: never
           oncePerTurn?: never
           onceScope?: never
@@ -331,7 +333,35 @@ type EffectDefBase =
           grandwalkerPay?: never
           alsoInMainReserveOnly?: never
           discardHandCost?: never
+          exhaustOwnNexusFilter?: never
           then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
+          flashEffect: boolean
+          levels: null
+          phaseTurn: { phase: Phase; turn: "own" | "opponent" | "both" }
+          payment: "freeExhaustOwnNexus" // C13A-8（CB13-031(A)）：条件に合う回復状態の自分のネクサス1つを疲労させることで、コストを支払わずに召喚する
+          exhaustOwnNexusFilter: { color: Color; family: string }
+          then: EffectAction
+          // 他の枝の欄はこの枝に書けない
+          from?: never
+          keyword?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          ownCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          trashExcludeCostMod?: never
+          orGrandwalkerCost?: never
+          grandwalkerPay?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          returnOwnSpiritFilter?: never
           oncePerTurn?: never
           onceScope?: never
       }

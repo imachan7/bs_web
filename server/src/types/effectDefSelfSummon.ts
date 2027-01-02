@@ -1,7 +1,7 @@
 // 手札・トラッシュ・手元にあるカード自身の「〜のとき、召喚できる」（freeSummonFromHand 系）。支払いは EffectPay（SHINKOURIN_PARTS.md §2）
 import type { EffectPay } from "./effectPay"
 import type { HandSummonBefore } from "./handSummonBefore"
-import type { CardPick, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
+import type { CardPick, CardType, Color, EffectAction, FamilyFilter, Keyword, Phase, ResolvedTargetFilter, TargetFilter } from "../type"
 
 export type HandDiscardByAtom =
     | "opponentSpirit"
@@ -826,6 +826,39 @@ export type EffectDefSelfSummon =
           beforeSummon: Extract<HandSummonBefore, { kind: "none" }>
           then: EffectAction | null
           uniqueByName: true // 〔重複不可〕
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentLifeLost" // C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら pay で召喚できる
+          zones: ("hand")[]
+          pay: EffectPay
+          opponentLifeAtMost: number // 減った後の相手ライフがこの数以下のときだけ
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "opponentHandAddedBySource" // C13A-10（CB13-037 カラミティガンダム）：相手の sourceTypes の効果で相手の手札が増えたとき pay で召喚できる
+          zones: ("hand")[]
+          pay: EffectPay
+          sourceTypes: [CardType, ...CardType[]] // 手札を増やした相手の効果の発生源の種別
+          then: EffectAction | null
+          uniqueByName: boolean
+      }
+    | {
+          id: string
+          kind: "freeSummonFromHand"
+          levels: null
+          event: "ownSpiritOrNexusDestroyedByOpponent" // C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき pay で召喚できる
+          zones: ("hand")[]
+          pay: EffectPay
+          families: [string, ...string[]] // 破壊されたスピリット/ネクサスの系統（OR）
+          then: EffectAction | null
+          uniqueByName: boolean
       }
     | {
           // 「セットしているこのカードは、自分の◯◯がアタックしたとき、Nコスト支払って召喚できる。そうしたとき、〜」（SD46-005-1。Q17014〜Q17016）。

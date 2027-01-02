@@ -703,7 +703,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `validateTrashCoreToFieldPay`（fn）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置く支払いの検証（Q8346〜Q8349）。
 - `trashCoreToFieldPrecheck`（fn）：F5253-29（BS53-029）：トラッシュコア払いの前提（方式・効果有効・混ぜ払い不可）をまとめて検査
 - `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
-- `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
+- `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free" / "freeExhaustOwnNexus"）による無償召喚か（BS35-033・CB13-…
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
 - `isSoulSokuSummon`（fn）
@@ -901,6 +901,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `targetArmorColorCount`（fn）：対象インスタンス自身が持つ【装甲】の指定色数（静的keyword・期間つきの付与・継続付与armorColorsGrantedを
 - `familiesSuppressed`（fn）：状態を考慮した系統判定：カード静的 ‖ 継続付与（kind: "familyGrant"。ポム／尖兵／音鳥クルーク）。
 - `flashSummonReturnSpiritCandidates`（fn）：F54C-2（BS54-057）：flashSummonFromHand（payment:"returnOwnSpiritToHand"）で手札に戻せる自分のスピリット候補
+- `flashSummonExhaustNexusCandidates`（fn）：C13A-8（CB13-031(A)）：flashSummonFromHand（payment:"freeExhaustOwnNexus"）で疲労させられる回復状態の自分のネクサス…
 - `flashSummonFromHandConditionMet`（fn）：kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 - `activeFlashSummonFromHand`（fn）：kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026・BS49-X02 等）：いまフラッシュタイミングで有効なエントリ…
 - `flashSummonFromHandNow`（fn）
@@ -2357,9 +2358,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `DrawAction`（型）
 - `DestroyGrandwalkerAction`（型）
 - `RemoveOneAction`（型）
+- `TakeGrandwalkerCoresAction`（型）
 - `TimedEffectAction`（型）
 - `PickFirstMember`（型）：resolveOrder：指定が全部済んでから解決する順。ドローは破壊より先（BS52-X09）、
-- `pickFirstMembers`（fn）：書ける組は次の2つだけ：
+- `pickFirstMembers`（fn）：書ける組は次の3つだけ：
 
 ## server/src/logic/actions/soulCoreEffects.ts
 
@@ -3413,6 +3415,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
 - `resolveHandSwapOnEvent`（fn）
 - `resolveHandSwapOnEventHandler`（const）
+- `resolveKansouBeforeReturnHandler`（const）
+- `completeHandSwapOnEventHandler`（const）
 - `setKeywordTurnLimitHandler`（const）
 
 ## server/src/logic/keywords/keywordRepeat.ts
@@ -3993,7 +3997,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `RebirthEntry`（型）
 - `resolveWithRebirths`（fn）：今ある誘発（fire）と《転醒》（rebirths）を、同じ出来事として解決する。
 - `collectAttackRebirths`（fn）：1・2・3・9（アタック宣言）：selfAttacks / ownAttacks（spirit・grandwalker）/ アタック疲労（exhausted。Q8202）
-- `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / ブロック疲労（exhausted。Q8343）
+- `collectBlockRebirths`（fn）：14・9（ブロック宣言）：selfBlockedBy / opponentSpiritAttacksOrBlocks / ブロック疲労（exhausted。Q8343）
 - `collectLifeReducedRebirths`（fn）：4（ライフ減少）：lifeReduced（own / opponent / both）および F55B-5 opponentLifeReducedByOwnSpirit
 - `collectOwnLifeIncreasedRebirths`（fn）：5（自分のライフ増加）：ownLifeIncreased（指定系統を持つ効果で増加）
 - `collectSpiritLeaveRebirths`（fn）：6・7・8（スピリット/アルティメットの破壊・消滅）：selfLeavesField / opponentSpiritGone / ownDestroysOpponent
@@ -4502,6 +4506,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `resolveOwnSpiritLeftByOpponentHandMagic`（fn）
 - `ownLifeLostByOpponentHandMagicItems`（fn）
 - `opponentKaihouActivatedHandMagicItems`（fn）：F52B-11（BS52-076・Q25701〜Q25702）：相手が効果名に「界放」を含む効果を発揮したとき（コア移動0個でも可）、
+- `opponentSpiritAttackedHandMagicItems`（fn）：C13B-11（CB13-076・Q26312）：相手のスピリットがアタックしたとき、アタック時効果より先にただちに無償使用できる手札マジック
 - `resolveHandFreeMagicAsk`（fn）：手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 - `useHandFreeMagic`（fn）：手札の無償使用マジックを使う（使用の制限を受け、無効化・使用時の誘発も通常の使用と同じ）
 - `resolveHandFreeMagicHandler`（const）
@@ -4580,8 +4585,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/targetProtectSummon.ts
 
 - `ProtectSummonOffer`（型）
+- `RedirectOtherOffer`（型）
 - `protectSummonHandCandidates`（fn）：対象になった自分のスピリット（耐性で受けない個体は除く：Q21007）に対して、手札から召喚できる targetProtectSummon 候補を収集する
+- `handRedirectOtherCandidates`（fn）：C13A-11（CB13-036 フォビドゥンガンダム・Q14169〜Q14173）：自分のスピリットがコスト minSourceCost 以上の相手の効果の対象になるとき、
 - `askTargetProtectSummon`（fn）
+- `askHandRedirectOther`（fn）
 - `resolveTargetProtectChoice`（fn）
 - `runTargetProtectStep`（fn）
 
@@ -4628,6 +4636,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flippedHandItems`（fn）：BS52-X05-1（転醒側）／BS53-X01-1：自分のカードが転醒したとき。条件は転醒前の面で見る（Q8267・Q8417）。
 - `countIncreasedHandItems`（fn）：BS52-XX01〜03-1：自分のカウントが増えたとき。転醒が原因なら flip.ts の同じ列、
 - `leftByOpponentHandItems`（fn）：BS52-X05-1（場離れ側）：系統 family の自分のスピリットが相手によって場を離れたとき。
+- `opponentLifeLostHandItems`（fn）：C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら手札から召喚できる
+- `opponentHandAddedHandItems`（fn）：C13A-10（CB13-037 カラミティガンダム）：相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき手札から召喚できる
+- `ownDestroyedByOpponentHandItems`（fn）：C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき手札から召喚できる
 
 ## server/src/logic/trashFieldMagicReturn.ts
 

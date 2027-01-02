@@ -634,6 +634,14 @@ export type EffectDefTrigger =
                 | { requireOwnTrashOnlyColor: null; requireOwnTrashCardType?: never }
                 | { requireOwnTrashOnlyColor: Color; requireOwnTrashCardType: CardType | null }
             ))
+          | {
+                event: "opponentSpiritAttacked" // 相手のスピリットがアタックしたとき、アタック時効果より先にただちに使用できる（C13B-11・CB13-076・Q26312）
+                subjectFamily?: never
+                oncePerTurnByName: false
+                requireOwnTrashOnlyColor?: never
+                requireOwnTrashCardType?: never
+                ownLifeAtMost?: never
+            }
       ))
     | {
           id: string

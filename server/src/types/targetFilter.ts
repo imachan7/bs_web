@@ -140,6 +140,7 @@ export interface TargetFilter {
     // BS10 に20枚以上ある（「相手の合体スピリット1体を破壊」／「合体していない相手のスピリット1体を手札に戻す」）
     braveFamily?: FamilyFilter // この系統を持つブレイヴと合体しているスピリットだけ（ホスト自身の系統ではなく、合体しているブレイヴのカード側を見る。配列＝いずれか）
     braveName?: string // このカード名のブレイヴと合体しているスピリットだけ（braveFamily の兄弟。ホスト自身の名前ではなく、合体しているブレイヴのカード名を見る。BSC16-023-2）
+    braveNameContains?: string | string[] // カード名にこの文字列を含むブレイヴと合体しているスピリットだけ（配列＝OR。CB13-076）
     combinedWithSymbollessBrave?: true // シンボルを持たないブレイヴと合体しているスピリットだけ（合体中のブレイヴの現在シンボル数が0のものが1つ以上。BS36 F1）
     combinedWithSagaBrave?: true // 神話ブレイヴ（braveKind: "saga"）と合体している個体だけ（系統「神話」では決めない。Q29236）
     symbolless?: true // 現在シンボル数が0の個体だけ（ブレイヴ自身のシンボル0判定等。BS36 F1）

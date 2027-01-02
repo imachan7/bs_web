@@ -7,7 +7,7 @@ const EXACT = new Set(["name", "nameIs", "cardName", "excludeName", "excludeName
 const PARTIAL = new Set(["names", "nameIncludes", "nameContains", "nameExcludes", "grandwalkerNameIncludes", "braveNameContains", "winnerNameContains", "summonedNameIncludes", "hostNameContains"])
 
 // 元データ（data/staging）にも無い名前。収録したら消す
-const NOT_RELEASED = new Set(["魔界七将デスペルト", "ケルディム", "サバーニャ", "シン・ゴジラ(第4形態)"])
+const NOT_RELEASED = new Set(["魔界七将デスペルト", "ケルディム", "サバーニャ", "シン・ゴジラ(第4形態)", "ミネバ", "ラクス・クライン"])
 
 export function findUnknownCardNames(cards: CardData[]): { cardId: string; message: string }[] {
     const names = new Set(cards.map((c) => c.name))

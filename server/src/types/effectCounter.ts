@@ -96,7 +96,7 @@ export type EffectCounter =
     | "ownCombinedSpirits" // 自分のフィールドの合体スピリット数（braveRefsを持つホストの数。instIsCombinedで判定。BS10-029木星神龍ノブナガード・ゼウシスLv2-3＝「自分の合体スピリット1体につき」）
     | "ownBraveSpirits" // 自分のフィールドで**スピリット状態のブレイヴ**数（card.type==="brave"かつfield.spiritsにいる個体。合体中はfield.combinedBravesなので対象外。BS12-004ドラゴン・フェゼント：「自分のスピリット状態のブレイヴ1体につき」）
     | "ownCombinedBraves" // 自分の合体スピリットに合体しているブレイヴの合計数（braveRefs の長さの総和。スピリット状態のブレイヴは数えない）
-    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも創界神ネクサスでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）。color はブレイヴ個体自身の色（合体先の色は含まない＝FCB08-25・CB08-X05 Q13646）。onlyColor はブレイヴ個体自身がその1色だけのもの（2色は数えない。WSB-1）。sagaOnly は神話ブレイヴ（braveKind: "saga"）だけ（系統「神話」では決めない。Q29236）
+    | { ownBraves: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true; nameContains?: string } } // 自分のブレイヴすべて（スピリット状態＋合体中。合体先がスピリットでもアルティメットでも創界神ネクサスでも数える＝Q22643・Q5123・Q5124）。symbolCount はブレイヴ個体自身の実効シンボル数との完全一致（ホストのシンボルは含まない）。family はブレイヴの系統の絞り（BS29-066・012）。color はブレイヴ個体自身の色（合体先の色は含まない＝FCB08-25・CB08-X05 Q13646）。onlyColor はブレイヴ個体自身がその1色だけのもの（2色は数えない。WSB-1）。sagaOnly は神話ブレイヴ（braveKind: "saga"）だけ（系統「神話」では決めない。Q29236）。nameContains はカード名部分一致（CB13-075）
     | "ownLife" // 自分のライフのコア数（player.life）。BS13-061戴冠する活火山Lv2：「自分のライフのコア1個につき」
     | "ownCount" // 自分のカウント数（logic/count.ts の countOf。転醒編。TENSEI.md §5）
     | "opponentLife" // 相手のライフのコア数（発生源の持ち主から見て）

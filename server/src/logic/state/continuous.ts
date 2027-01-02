@@ -1061,6 +1061,7 @@ function refreshLevelAsOverridesOnce(state: GameState, prevLevelAs: LevelAsSnaps
                     // 【装甲】で防げるかは BS31-067 の前例に合わせ continuousEffectReaches で見る
                     if (effect.stop.side !== "opponent") continue
                     if (!entryActive(state, pid, source, effect, currentLevel(source).level)) continue
+                    if (effect.condition !== undefined && !checkAuraCondition(state, pid, effect.condition, source)) continue
                     const targetPid = opponentOf(pid)
                     for (const spirit of state.players[targetPid].field.spirits) {
                         if (continuousNegatedFor(state, spirit, source.instanceId, effect.id)) continue

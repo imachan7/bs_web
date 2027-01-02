@@ -239,6 +239,10 @@ export function matchesTarget(
     if (filter.braveFamily !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => matchesFamilyFilter(board, ownerPid, b, filter.braveFamily!))) return false
     // 合体しているブレイヴのカード名（BSC16-023-2。名前扱い込みは cardNameIs）
     if (filter.braveName !== undefined && !bravesOf(board.players[ownerPid], inst).some((b) => cardNameIs(b, filter.braveName!))) return false
+    if (filter.braveNameContains !== undefined) {
+        const names = Array.isArray(filter.braveNameContains) ? filter.braveNameContains : [filter.braveNameContains]
+        if (!bravesOf(board.players[ownerPid], inst).some((b) => names.some((n) => cardNameContains(b, n)))) return false
+    }
     if (filter.combinedWithSymbollessBrave === true && !isCombinedWithSymbollessBrave(board, ownerPid, inst)) return false
     if (filter.combinedWithSagaBrave === true && !bravesOf(board.players[ownerPid], inst).some((b) => isSagaBrave(b.cardId))) return false
     if (filter.symbolless === true && instanceSymbolCount(inst) !== 0) return false
@@ -490,6 +494,10 @@ export function trashCardNameMatches(cardId: string, needle: string, board?: Boa
     const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
+    // C13A-1（CB13-004(A)・Q14104）：カード状態のときだけ別名扱いする常時効果（トラッシュもカード状態）
+    const cardStateName = c.effects.find((e) => e.kind === "cardStateNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
+    if (cardStateName) noteCoverage(cardStateName, "cardStateNameAs")
+    if (cardStateName !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
     const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && (exact ? e.nameIncludes === needle : e.nameIncludes.includes(needle)))
     if (selfName) noteCoverage(selfName, "nameAsGrant")

@@ -266,6 +266,42 @@ export function opponentKaihouActivatedHandMagicItems(
     return items
 }
 
+// C13B-11（CB13-076・Q26312）：相手のスピリットがアタックしたとき、アタック時効果より先にただちに無償使用できる手札マジック
+export function opponentSpiritAttackedHandMagicItems(
+    state: GameState,
+    attackerPid: PlayerId,
+): CollectedTrigger[] {
+    if (state.winner !== null) return []
+    const holderPid = opponentOf(attackerPid)
+    const items: CollectedTrigger[] = []
+    for (let i = 0; i < state.players[holderPid].hand.length; i++) {
+        const cardId = state.players[holderPid].hand[i]!
+        if (zoneSpiritEffectsDisabled(state, cardId) || handCardBanned(state, holderPid, cardId) !== null) continue
+        const card = getCard(cardId)
+        const effect = card.effects.find(
+            (e) => e.kind === "freeMagicFromHandOnEvent" && e.event === "opponentSpiritAttacked",
+        )
+        if (!effect || effect.kind !== "freeMagicFromHandOnEvent" || effect.event !== "opponentSpiritAttacked") continue
+        if (timedFlashLocked(state, holderPid, true, cardId)) continue
+        if (effectMagicUseDenial(state, holderPid, card, "flash", undefined, true) !== null) continue
+        if (!card.effects.some((e) => e.kind === "magic" && e.timing === "flash")) continue
+        const key = `handFreeMagicOnOppSpiritAttack:${holderPid}:${cardId}:${i}`
+        items.push({
+            key,
+            mergeKey: key,
+            label: `${card.name}（手札からのコスト不払い使用）`,
+            run: () => resolveHandFreeMagicAsk(state, holderPid, cardId, effect.id),
+            frame: {
+                kind: "action",
+                selfInstanceId: null,
+                actorPid: holderPid,
+                action: { type: "resolveHandFreeMagic", pid: holderPid, cardId, effectId: effect.id },
+            },
+        })
+    }
+    return items
+}
+
 // 手札の無償使用マジック1枚分の任意確認。使う場合は resolveHandFreeMagic ハンドラ（magic/effectUse.ts）が使用手続きへ進める
 export function resolveHandFreeMagicAsk(state: GameState, pid: PlayerId, cardId: string, effectId: string): void {
     if (state.winner !== null) return

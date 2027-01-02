@@ -74,7 +74,7 @@ export function countSpiritsWeighted(
 export function countOwnBraves(
     board: Board,
     pid: PlayerId,
-    spec: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true },
+    spec: { symbolCount?: number; family?: FamilyFilter; color?: Color; onlyColor?: Color; sagaOnly?: true; nameContains?: string },
 ): number {
     const player = board.players[pid]
     const braves = [
@@ -87,7 +87,8 @@ export function countOwnBraves(
             (spec.family === undefined || [spec.family].flat().some((f) => card(b.cardId).family.includes(f))) &&
             (spec.color === undefined || instColors(b).includes(spec.color)) &&
             (spec.onlyColor === undefined || isOnlyColor(instColors(b), spec.onlyColor)) &&
-            (spec.sagaOnly !== true || isSagaBrave(b.cardId)),
+            (spec.sagaOnly !== true || isSagaBrave(b.cardId)) &&
+            (spec.nameContains === undefined || cardNameContains(b, spec.nameContains)),
     ).length
 }
 

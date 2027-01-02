@@ -50,7 +50,7 @@ import type { CapturedBlockerGone } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
-import { leftByOpponentHandItems } from "./tenseiHandSummon"
+import { leftByOpponentHandItems, ownDestroyedByOpponentHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveCollectedTriggers, resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -713,6 +713,9 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         (cause === "deplete" && inst.waiting?.kind === "vanish" && (byOpponentEffectOf(context, ownerPid) || inst.waiting.byOpponent === true || (inst.waiting.coreRemoval !== undefined && inst.waiting.coreRemoval.actorPid !== ownerPid)))
     ) {
         extraItems.push(...leftByOpponentHandItems(state, ownerPid, grantedFamilies(state, ownerPid, inst), inst.waiting?.event ?? inst.instanceId, inst.instanceId))
+    }
+    if (cause === "destroy" && byOpponentEffect) {
+        extraItems.push(...ownDestroyedByOpponentHandItems(state, ownerPid, inst, inst.waiting?.event ?? inst.instanceId, inst.instanceId))
     }
     if (cause === "deplete" && inst.waiting?.kind === "vanish" && inst.waiting.byAwaken === true) {
         extraItems.push(...awakenVanishHandItems(state, ownerPid, inst))

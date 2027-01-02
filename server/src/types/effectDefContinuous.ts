@@ -117,6 +117,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "targetRedirect" // C13A-11（CB13-036 フォビドゥンガンダム・Q14169〜Q14173）：自分のスピリットがコスト minSourceCost 以上の相手の効果の対象になるとき、手札のこのカードを pay で召喚し、その効果の対象を自身以外の自分のスピリット1体のみにする
+          levels: null
+          includes: "own"
+          minSourceCost: number
+          to: "chosenOwnOtherThanSummoned"
+          summonFrom: "hand"
+          pay: { fixed: number }
+          uniqueByName: true
+          optional: true
+      }
+    | {
+          id: string
           kind: "kagemushaFreeByExhaust" // 自分の【影武者】でスピリットカードを召喚するとき、このネクサスを疲労させることでコストを支払わずに召喚できる（BS32-066）
           levels: number[]
       }
@@ -1124,6 +1136,20 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "cardStateNameAs" // C13A-1（CB13-004(A)・Q14104）：手札・デッキ・トラッシュなどカード状態のときだけカード名：「name」としても扱う。フィールドでは扱わない
+          levels: null
+          name: string
+      }
+    | {
+          id: string
+          kind: "onKeywordReturnToHand" // C13A-7（CB13-030(B)・Q14158）：このスピリットが自分の指定キーワード（【換装】）の効果で手札に戻るとき、戻る前に自身の転醒時効果1つを任意で発揮できる
+          levels: number[]
+          keyword: "kansou"
+          fireOwnTrigger: "onFlip"
+          optional: true
+      }
+    | {
+          id: string
           kind: "fieldCountAsName" // F0911-12（CB09-042-3）：対象（side・targetKinds）すべてを、持ち主のフィールドにあるカード名：「name」としても数えられる。countOwnFieldByName が読む（この効果を受けないスピリット/ネクサスは数えない。Q13737）
           levels: number[] | null
           name: string
@@ -1174,6 +1200,8 @@ export type EffectDefContinuous =
           // opponent＝相手の、filter に合うスピリットすべての効果を止める（BS43-059-1。Q6984）
           kind: "effectStop"
           levels: number[] | null
+          whileCombined?: WhileCombined
+          condition?: AuraCondition
           stop:
               | { side: "both"; cardTypes: ["nexus", "magic"]; cost: number; phase: Phase }
               | { side: "opponent"; cardTypes: ["spirit"]; filter: TargetFilter }

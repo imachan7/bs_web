@@ -67,7 +67,7 @@ import { destroyEachOwnSymbolColor } from "./destroyByOwnSymbols"
 import { alsoDestroyTargets, destroyAlsoTargets } from "./destroyAlsoNexus"
 import destroyMutual from "./destroyMutual"
 import { gatePickedTargets, pickTargets } from "../pickTargets"
-import { settleList, settleOne } from "../designation"
+import { redirectedTargetId, settleList, settleOne } from "../designation"
 import { destroyDenial } from "../destroyGate"
 import { normalCoresOn, normalReserveOf, soulCoreLeavesField, wouldDeplete, moveSoulCore, soulCoreOnInstance } from "../soulCore"
 import { soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -822,8 +822,9 @@ function destroyAllTargets(
         const extraAttempt = pierceExtraAttempt(allPierce)
         const settled = settleList(ctx, action, list, attemptOf(ctx, "destroy", "area", extraAttempt))
         if (settled === null) return
-        if (settled.length > 0 || also === null) destroyTargetList(ctx, settled, action)
-        if (also !== null) destroyAlsoTargets(ctx, action, also, allPierce)
+        const wasRedirected = redirectedTargetId(ctx, action) !== undefined
+        if (settled.length > 0 || also === null || wasRedirected) destroyTargetList(ctx, settled, action)
+        if (also !== null && !wasRedirected) destroyAlsoTargets(ctx, action, also, allPierce)
 }
 
 // 「1体を残し、それ以外すべてを破壊する」（F23。BS39-XX03・Q19482）。

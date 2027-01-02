@@ -12,6 +12,7 @@ import { trashUnderCards } from "./zones/underCards"
 import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log } from "./GameState"
 import { resolveAction } from "./EffectModules"
+import { markReviveLimitUsed, reviveLimitBlocked } from "./reviveCostHelpers"
 
 export type { BounceTo }
 export { bounceRedirectToDeckBottom } from "../../../shared/rules/bounceGate"
@@ -55,6 +56,7 @@ export function findReviveOnReturnStay(state: GameState, ownerPid: PlayerId, tar
         if ("toHand" in effect.revived || "toTegamoto" in effect.revived || "toTrash" in effect.revived) continue
         if (effect.optional === true || !alsoOnReturnCovers(effect, to)) continue
         if (!entryActive(state, ownerPid, source, effect, currentLevel(source).level)) continue
+        if (reviveLimitBlocked(state, ownerPid, effect, source)) continue
         const isIncludedSelf = effect.includeSelf === true && source.instanceId === target.instanceId
         if (effect.scope === "ownAll" && !isIncludedSelf && !matchesTarget(state, ownerPid, target, effect.filter, source.instanceId)) continue
         // cost が無い形（PX13 共通）は無償で残る。discardUnderOne 以外のコスト形は戻しでは払えないので不発
@@ -70,6 +72,7 @@ export function reviveOnReturnStay(state: GameState, ownerPid: PlayerId, target:
     if (found === null) return false
     const { source, effect } = found
     noteCoverage(effect, "reviveOnDestroy")
+    markReviveLimitUsed(state, ownerPid, effect, source)
     if (effect.cost?.discardUnderOne === true) trashUnderCards(state, ownerPid, target, 1)
     if ("rested" in effect.revived) target.isRested = restedByKind(target.cardId, effect.revived.rested)
     const stayed = "rested" in effect.revived ? (effect.revived.rested ? "疲労" : "回復") + "状態でフィールドに残った" : "フィールドに残った"
