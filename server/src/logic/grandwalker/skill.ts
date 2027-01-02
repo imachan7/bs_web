@@ -114,7 +114,20 @@ function hasExactPrintedGrandwalkerCores(action: EffectAction): boolean {
 // 印刷個数がちょうどNの支払いを含むモードだけを残す（【神技：3/5】は3個側だけ。LM18-01・Q19005）。
 // 個数指定なし（null）は従来どおり exactPrintedCount を含む【神技】を丸ごと外す（Q22913）
 export function pruneSkillActionForTreatedCount(action: EffectAction, treatedCount: number | null): EffectAction | null {
-    if (treatedCount === null) return hasExactPrintedGrandwalkerCores(action) ? null : action
+    if (treatedCount === null) {
+        // 一部のモードだけ exactPrintedCount:true の【神技】（BS55-TCP01_B【神技：3/5】Q8768）は、
+        // コア数を参照しないモードだけ残して発揮できる
+        if (action.type === "chooseActionMode") {
+            const modes = action.modes.filter((m) => !m.actions.some(hasExactPrintedGrandwalkerCores))
+            if (modes.length === 0) return null
+            if (modes.length === 1) {
+                const acts = modes[0]!.actions
+                return acts.length === 1 ? acts[0]! : { type: "sequence", actions: acts }
+            }
+            return { ...action, modes }
+        }
+        return hasExactPrintedGrandwalkerCores(action) ? null : action
+    }
     if (action.type === "chooseActionMode") {
         const modes = action.modes.filter((m) => m.actions.some((a) => printedSkillCount(a) === treatedCount))
         if (modes.length === 0) return null

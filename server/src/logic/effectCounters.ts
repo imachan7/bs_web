@@ -14,7 +14,7 @@ import { matchesPick } from "./actions/revealAction"
 import { countZoneCards } from "./zoneCardCount"
 import { countSymbols, handPlusTegamotoSizeOf, ownCardsWithColorCount, tegamotoSizeOf } from "../../../shared/rules/symbols"
 import { tegamotoImmuneFor } from "../../../shared/rules/tegamotoImmunity"
-import { countOwnColorPairs, countSelfBraves } from "../../../shared/rules/bp"
+import { countOpponentNexuses, countOwnColorPairs, countSelfBraves } from "../../../shared/rules/bp"
 import { countAuraCounter, countNexusesWeighted, countOwnBraves, countSpiritsWeighted, effectActiveAtLevel, effectiveBp, instanceSymbolCount, instBaseCost, instColors, instHasColor, cardNameContains, matchesTarget, instMatchesCostFilter, spiritHasFamily, spiritHasKeywordOrLabel, instIsCombined, fieldColorCount, ownSymbolColorCount, ownSpiritSymbolColorCount, ownDistinctTeamSpiritCount } from "../../../shared/rules"
 import { lastCoresCount, lastDestroyedCountOf, lastDestroyedLevelOf, lastDestroyedSymbolsOf, lastGrandwalkerCoresOf, lastPlacedCoresByInstanceOf, lastPlacedCoresOf, lastSummonedOf, lastDrawnCount, lastEmptiedSpiritsOf, lastVanishedOf, lastLeftCostOf, lastMovedCount, lastMovedOf, lastNexusCostOf, lastTargetsOf } from "./record"
 import { countExhaustedEnemies, findSpiritAny } from "./EffectModules"
@@ -383,9 +383,7 @@ export function countEffectCounter(
         return countNexusesWeighted(state, owner, (n) => matchesTarget(state, owner, n, filter, self?.instanceId), sourceType)
     }
     if ("opponentNexuses" in counter) {
-        const opp = opponentOf(owner)
-        const filter = counter.opponentNexuses as unknown as ResolvedTargetFilter
-        return countNexusesWeighted(state, opp, (n) => matchesTarget(state, opp, n, filter, self?.instanceId), sourceType)
+        return countOpponentNexuses(state, owner, counter.opponentNexuses, self?.instanceId, sourceType)
     }
     if ("distinctNameSpirits" in counter) {
         const filter = counter.distinctNameSpirits as unknown as ResolvedTargetFilter

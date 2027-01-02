@@ -33,6 +33,7 @@ import { returnCardsToDeckWithOrder, takeKourinOrigins } from "../keywords/kouri
 import { runKourinLeaveSummon } from "../keywords/kourinLeaveSummon"
 import { hasOwnNexusBounceProtection } from "../destroyGate"
 import { returnEachKindToDeck } from "./returnEachKind"
+import { canTargetSetBurstToDeckBottom, returnSpiritOrBurstToDeckBottom } from "./returnSpiritOrBurst"
 import { resolveNegateDuringResolve, withOpponentEffectsNegated } from "./negateDuringResolve"
 import { tegamotoReturnToDeckBottomCandidates } from "../../../../shared/rules/targetCandidates"
 import { returnFromTegamotoOrField } from "./returnTegamotoOrField"
@@ -1081,9 +1082,9 @@ function returnAllMatchingToDeck(ctx: ActionCtx, action: DeckReturnAction, posit
         if (includeBurst && !ordered.includes(burstId)) {
             const burstCardId = state.players[targetPid].burst
             if (burstCardId !== null) {
-                if (setBurstLeaveBlocked(state, targetPid, "deck")) {
+                if (setBurstLeaveBlocked(state, targetPid, "deck", pierces(action.pierce, null) ? owner : undefined)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバーストはデッキの下に戻らなかった。`)
-                } else if (!pierces(action.pierce, null) && burstCardIgnoresEffects(state, targetPid, burstCardId, owner)) {
+                } else if (!canTargetSetBurstToDeckBottom(state, targetPid, owner, action.pierce)) {
                     if (logResisted) log(state, `${sourceName}：${state.players[targetPid].name}のバースト「${getCard(burstCardId).name}」は効果を受けないためデッキの下に戻らなかった。`)
                 } else {
                     remainingIds.push(burstId)
@@ -1230,6 +1231,11 @@ const returnToDeckBottomBody = (ctx: ActionCtx, action: DeckReturnAction, deferF
     if (action.to === "deckBottom" && action.nexus === "also" && !action.all) {
         // F5558-19（SD58-012-2）：スピリットとネクサスを合計 count 個、1つの一覧から選ぶ
         returnNexusOrSpirit(ctx, action)
+        return undefined
+    }
+    if (action.to === "deckBottom" && action.includeBurst === true && !action.all) {
+        // BS55-X06：相手のスピリットとセット中バーストを1つの一覧から選んでデッキの下に戻す
+        returnSpiritOrBurstToDeckBottom(ctx, action)
         return undefined
     }
     if (action.to === "deckBottom" && action.budget !== undefined) {

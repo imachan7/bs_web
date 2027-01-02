@@ -310,6 +310,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `countSelfBraves`（fn）：対象個体（合体中のブレイヴが発生源のときはホスト）に合体しているブレイヴの数。
 - `countOwnColorPairs`（fn）：F55A-20（BS55-037・Q8647）：指定2色の自スピリットの重複なし最大ペア数（多色1体は片方にのみ使用）
 - `countAuraCounter`（fn）
+- `countOpponentNexuses`（fn）：絞り込みに合う相手のネクサス（通常・創界神・創界石すべて）の数（AuraCounter・EffectCounter で共用。BS55-065）
 - `countFieldMagics`（fn）：自分フィールドに残っているマジック（field.magics）で pick に合う枚数（AuraCounter・EffectCounter で共用。F48-11）
 - `isYamiOugiKeyword`（fn）：オーラの発動条件を、発生源の持ち主（sourcePid）基準で判定する
 - `yamiOugiConditionIgnored`（fn）
@@ -2299,6 +2300,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `EachKindSlot`（型）
 - `EachKindReturnAction`（型）
 - `returnEachKindToDeck`（fn）
+
+## server/src/logic/actions/returnSpiritOrBurst.ts
+
+- `canTargetSetBurstToDeckBottom`（fn）：セット中バーストをデッキの下に戻す候補に含められるか（全部を戻す効果と、1つを選ぶ効果の両方がここを通る）
+- `returnSpiritOrBurstToDeckBottom`（fn）
 
 ## server/src/logic/actions/returnTegamotoOrField.ts
 
