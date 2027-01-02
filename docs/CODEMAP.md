@@ -2153,6 +2153,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `magicFreeUseFromTrashCandidates`（fn）：トラッシュからコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 - `magicFreeUseFromTrashHandler`（const）
+- `returnUsedMagicToHandInternalHandler`（const）：C17A-9（CB17-045(A)・Q14769）：magicFreeUseFromTrash で発揮したカードを手札に戻す（入れ替え効果で場に出ていれば場から戻す）
 
 ## server/src/logic/actions/mill.ts
 

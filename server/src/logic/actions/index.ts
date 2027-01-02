@@ -8,7 +8,7 @@ import { zeroCounterWindowHandler } from "../zeroCounter"
 import { resolveBurstSetSummonHandler } from "../burstSetSummon"
 import { endCurrentStepHandler, endCurrentStepTransitionHandler } from "../stepEnd"
 import { repeatMagicFlashOptionalInternalHandler, useMagicCardHandler } from "../magic/effectUse"
-import { magicFreeUseFromTrashHandler } from "./magicFreeUseTrash"
+import { magicFreeUseFromTrashHandler, returnUsedMagicToHandInternalHandler } from "./magicFreeUseTrash"
 import { useMagicFromHandHandler } from "./useMagicFromHand"
 import { resolveSoulCoreTrashedAfterEffectHandler } from "../summonOnOpponentAction"
 import { resolveOwnSoulCoreToReserveHandler } from "../soulCoreReserveSummon"
@@ -198,6 +198,7 @@ const ACTION_HANDLERS: ActionRegistry = {
     useMagicCard: useMagicCardHandler,
     repeatMagicFlashOptionalInternal: repeatMagicFlashOptionalInternalHandler,
     magicFreeUseFromTrash: magicFreeUseFromTrashHandler,
+    returnUsedMagicToHandInternal: returnUsedMagicToHandInternalHandler,
     useMagicFromHand: useMagicFromHandHandler,
     applyAttackLifeDamageInternal: applyAttackLifeDamageInternalHandler,
     applyAttackLifeDamageGuardInternal: applyAttackLifeDamageGuardInternalHandler,

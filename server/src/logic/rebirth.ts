@@ -2,7 +2,7 @@
 // 既存の出来事の誘発列に、同じ持ち主の《転醒》を1項目へ束ねて並べる（Q1279：転醒は同時に使えない）。
 // コア移動は既存のコア操作（moveSoulCore／placeCores／takeCoresFromSpirit／moveSoulCoreWithTrigger）を通し、
 // 支払いは既存の pay を通す。裏返し本体は flip.ts の flipCard に任せる。
-import type { CardData, CardInstance, EffectAction, GameState, OptionCard, PlayerId, RebirthCores, RebirthDef, RebirthOptionInfo, RebirthPay, RebirthWhen } from "../type"
+import type { CardData, CardInstance, EffectAction, GameState, OptionCard, PlayerId, RebirthCores, RebirthDef, RebirthOptionInfo, RebirthPay, RebirthWhen, TargetFilter } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./actions/types"
 import {
@@ -83,6 +83,8 @@ function rebirthPayCost(state: GameState, pid: PlayerId, pay: RebirthPay | null)
             return { type: "lifeCrush", count: 1, dest: "trash" }
         case "discardOwnHand":
             return { type: "moveCards", from: "hand", dest: "trash", count: pay.count, pick: pay.pick }
+        case "destroySpirit":
+            return { type: "destroy", count: 1, anySide: pay.anySide, filter: { ...(pay.filter as unknown as TargetFilter), excludeSelf: pay.excludeSelf } }
         default: {
             const _never: never = pay
             throw new Error(`想定外の RebirthPay: ${JSON.stringify(_never)}`)
@@ -287,6 +289,8 @@ function payDescription(state: GameState, pid: PlayerId, pay: RebirthPay | null)
             return `トラッシュのカード${pay.count}枚を除外`
         case "discardOwnHand":
             return `手札のカード${pay.count}枚を破棄`
+        case "destroySpirit":
+            return `このスピリット以外の条件に合うスピリット1体を破壊`
         case "opponentLifeIfSymbolColors":
             return rokutenSymbolColorCount(state, pid) >= pay.minColors
                 ? `相手のライフのコア1個をトラッシュへ（${pay.minColors}色以上）`

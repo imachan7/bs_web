@@ -762,6 +762,20 @@ const simultaneousHandler: ActionHandler<"simultaneous"> = (ctx0, action) => {
         return
     }
     if (action.actions.some((a) => a.type === "return" || (a.type === "if" && a.then.type === "return"))) {
+        // exhaust { count: N } + if (cond) -> return { to: "deckBottom", all: true, filter: { rested: true } }（CB17-039-e2・Q14754）
+        const exhaustAct = action.actions.find(
+            (a): a is Extract<EffectAction, { type: "exhaust" }> =>
+                a.type === "exhaust" && typeof a.count === "number" && a.all !== true && a.anySide !== true && a.upTo !== true && a.nexus === undefined && a.nexusOnly !== true && a.target === undefined && a.side === undefined,
+        )
+        const ifReturnAct = action.actions.find(
+            (a): a is Extract<EffectAction, { type: "if" }> =>
+                a.type === "if" && a.else === undefined && a.then.type === "return" && a.then.to === "deckBottom" && a.then.all === true && a.then.side === undefined && a.then.filter?.rested === true,
+        )
+        if (action.actions.length === 2 && exhaustAct !== undefined && ifReturnAct !== undefined) {
+            if (ifCondMet(ctx, ifReturnAct.cond)) ctx.resolve(ifReturnAct.then)
+            ctx.resolve(exhaustAct)
+            return
+        }
         simultaneousReturnHandler(ctx, action)
         return
     }

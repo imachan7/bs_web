@@ -64,6 +64,7 @@ export type RebirthPay =
     | { type: "excludeOwnTrash"; pick: CardPick; count: number } // 自分のトラッシュの条件に合うカードN枚を除外する（BS52-046）
     | { type: "opponentLifeIfSymbolColors"; minColors: number } // 自分のシンボルがN色以上なら、かわりに相手のライフのコア1個をトラッシュに置く（SD57-TX01）
     | { type: "discardOwnHand"; pick: CardPick; count: number } // C15A-3（CB15-019(A)）：自分の手札の条件に合うカードN枚を破棄する
+    | { type: "destroySpirit"; anySide: true; excludeSelf: true; filter: ResolvedTargetFilter } // C17A-9（CB17-045(A)）：自身以外の条件に合うスピリット1体（両陣営対象）を破壊する
 
 interface RebirthDefBase {
     levels: [number, ...number[]] | null // マジック等のレベルを持たないカードは null

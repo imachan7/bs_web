@@ -522,6 +522,11 @@ function prepareRebirthPay(s: GameState, pay: RebirthPay | null): { beforeTrashE
                 }
                 break
             }
+            case "destroySpirit": {
+                const cid = makeMatchingSpirit(pay.filter)
+                putOnField(s, "p1", cid, 1)
+                break
+            }
             default: {
                 const _exhaustive: never = pay
                 throw new Error(`未対応の RebirthPay: ${JSON.stringify(_exhaustive)}`)
