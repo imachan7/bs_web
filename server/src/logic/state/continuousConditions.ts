@@ -1,5 +1,5 @@
 // 継続効果（シンボル追加・シンボル固定・Lv 変更）の「〜の間」の条件の判定
-import { grandwalkersCondMet } from "../../../../shared/rules/grandwalker"
+import { grandwalkersCondMet, nexusInstances } from "../../../../shared/rules/grandwalker"
 import { battleSides, isAttacking } from "../../../../shared/rules/battleSides"
 import { ownColorSymbolsMet, rensaIgnoresCondition } from "../../../../shared/rules/rensa"
 import { selfHasSoulCore, soulCoreInZone } from "../../../../shared/rules/soulCore"
@@ -11,7 +11,7 @@ import { entryActive, entryConditionMet } from "../../../../shared/rules/effectS
 import { continuousEffectReaches } from "../../../../shared/rules/resistance"
 import { noteCoverage } from "../../../../shared/coverage"
 import { matchesPick } from "../actions/revealAction"
-import { bravesOf, checkAuraCondition, effectSources, instColors, instHasColor, cardNameContains, cardNameIs, isCombinedWithSymbollessBrave, matchesFamilyFilter, matchesTarget, fieldCandidates, spiritHasFamily, opponentFieldColorCount, ownAllSpiritsHaveFamily, ownAllUltimatesHaveFamily, ownFieldOnlySelfAndNamed, ownSymbolColorCount, ownTeamAtLeast, rokutenSymbolColorCount } from "../../../../shared/rules"
+import { bravesOf, checkAuraCondition, effectSources, instColors, instKind, instHasColor, cardNameContains, cardNameIs, isCombinedWithSymbollessBrave, matchesFamilyFilter, matchesTarget, fieldCandidates, spiritHasFamily, opponentFieldColorCount, ownAllSpiritsHaveFamily, ownAllUltimatesHaveFamily, ownFieldOnlySelfAndNamed, ownSymbolColorCount, ownTeamAtLeast, rokutenSymbolColorCount } from "../../../../shared/rules"
 
 // kind:"symbolAddGrant" の condition 判定（#1523 PR4）。末尾の網羅検査で、型に軸を足して
 // 判定を書き忘れると型検査が落ちる。effect は【連鎖】の条件無視（count 軸）を見るために渡す。
@@ -175,11 +175,10 @@ export function applyEffectStopSymbolsZero(state: GameState): void {
                 }
                 for (const pid of ["p1", "p2"] as PlayerId[]) {
                     const field = state.players[pid].field
-                    for (const inst of [...field.spirits, ...field.combinedBraves, ...field.nexuses]) {
+                    for (const inst of [...field.spirits, ...field.combinedBraves, ...nexusInstances(state.players[pid])]) {
                         const c = getCard(inst.cardId)
-                        const kind: "spirit" | "brave" | "nexus" | null =
-                            c.type === "spirit" ? "spirit" : c.type === "brave" ? "brave" : c.type === "nexus" ? "nexus" : null
-                        if (kind === null || !effect.stop.kinds.includes(kind)) continue
+                        const kind = instKind(inst)
+                        if ((kind !== "spirit" && kind !== "brave" && kind !== "nexus") || !effect.stop.kinds.includes(kind)) continue
                         if (!effect.stop.printedCostIn.includes(c.cost)) continue
                         if (!matchesFamilyFilter(state, pid, inst, effect.stop.family)) continue
                         if (pid !== sourcePid && !continuousEffectReaches(state, pid, inst, src)) continue
