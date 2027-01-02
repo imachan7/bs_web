@@ -23,10 +23,11 @@ import { instBaseCost } from "../../../shared/rules/level"
 import type { ActionCtx } from "../logic/actions/types"
 import type { CardData, EffectAction, GameAction, GameState, PaySource, PlayerId } from "../type"
 import { autoPayPlan } from "../logic/EffectModules"
+import { BRAVE_TO_TEGAMOTO } from "../logic/brave"
 import { sourceKeepOf } from "../logic/summonCores"
 import { normalReserveOf, soulCoreInReserve } from "../logic/soulCore"
 import { summonConditionIgnoreNeedsSoulCore } from "../logic/summonGate"
-import { getCard } from "../logic/GameState"
+import { committedSummonReserve, getCard } from "../logic/GameState"
 import { trashSummonableIndices, trashSummonPayment } from "../logic/trashSummon"
 import { trashDeployableIndices } from "../logic/setNexus"
 import { trashMagicOptions } from "../../../shared/rules/handUsage"
@@ -227,15 +228,20 @@ function choiceMoves(state: GameState, pid: PlayerId): AiMove[] {
                 if (plan && !plan.soulFromReserve) kept.push({ action: { type: "resolveChoice", option, paySources: plan.paySources }, reason: `選択：${option}` })
             })
         }
+        // ブレイヴを「残す」ために置くコアも同じ。煌臨したスピリットなど、場のスピリットの最後のコアを取って消滅させるくらいなら残さない（2027-01-02 ユーザー指示）
+        const keepOption = choice.braveKeep === undefined ? undefined : choice.options?.find((option) => option !== BRAVE_TO_TEGAMOTO)
+        const keepPlan = choice.braveKeep && autoPayPlan(state, pid, choice.braveKeep.need + committedSummonReserve(state, pid), false, "lv1", undefined, true)
+        const keepVanishes = keepOption !== undefined && (!keepPlan || keepPlan.paySources.some((ps) => ps.includeSoulCore === true))
         moves.push(...kept)
         const vanishOnly = pay !== undefined && !pay.reserveOnly && !pay.requireSoulCore && kept.length === 0 && choice.optional === true
         // トリガーカウンターの窓では、支払いを断ることになる候補を選ばない（#1258。counterWindowPayableOptions）
         const counterPayable = counterWindowPayableOptions(state, pid, choice)
-        const options = (choice.options ?? []).filter((option) => counterPayable === null || counterPayable.has(option))
+        const options = (choice.options ?? []).filter((option) => (counterPayable === null || counterPayable.has(option)) && !(keepVanishes && option === keepOption))
         for (const option of wasteful || kept.length > 0 || vanishOnly ? [] : options) {
             const ba = choice.burstActivate
             const futile = ba !== undefined && burstFutile(state, pid, ba.cardId, ba.event)
-            moves.push({ action: { type: "resolveChoice", option }, reason: `選択：${option}`, ...(futile ? { futile: true as const } : {}) })
+            const keepPay = option === keepOption && keepPlan && !keepPlan.soulFromReserve && keepPlan.paySources.length > 0 ? { paySources: keepPlan.paySources } : {}
+            moves.push({ action: { type: "resolveChoice", option, ...keepPay }, reason: `選択：${option}`, ...(futile ? { futile: true as const } : {}) })
         }
     } else {
         // 選ばずに済ませられない選択では、払えないカードしか無くても候補を残す（全部外すと、サーバーが断る「スキップ」しか残らず対戦が固まる）
