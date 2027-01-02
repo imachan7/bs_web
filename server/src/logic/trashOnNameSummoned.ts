@@ -144,7 +144,10 @@ function trashReturnOnNameSummonedMatches(
     if (e.nameIs === undefined && e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined || e.team !== undefined
     return (
         (e.nameIs !== undefined && cardNameIs(summoned, e.nameIs)) ||
-        (e.nameIncludes !== undefined && cardNameContains(summoned, e.nameIncludes)) ||
+        (e.nameIncludes !== undefined &&
+            (Array.isArray(e.nameIncludes)
+                ? e.nameIncludes.some((s) => cardNameContains(summoned, s))
+                : cardNameContains(summoned, e.nameIncludes))) ||
         (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))
     )
 }

@@ -211,34 +211,37 @@ function maxReductionMatch(demands: SymbolMark[], alsoFor: (demand: SymbolMark) 
 
 // reductionAlsoColor：手札のこのカードの軽減シンボルを「としても」数える色（置き換えではなく追加）
 type AlsoEntry = { color: Color | "ultimate"; cap?: number; fromSymbol?: Color }
-function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData): AlsoEntry[] {
+function reductionAlsoColors(board: Board, pid: PlayerId, cardData: CardData, isMagicUse = false, fromHand = true): AlsoEntry[] {
     const out: AlsoEntry[] = []
-    for (const source of effectSources(board, pid)) {
-        const level = currentLevel(source).level
-        for (const effect of card(source.cardId).effects) {
-            if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
-            if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, "hand")) continue
-            if (effect.cardTypes !== undefined && !effect.cardTypes.some((t) => cardIsType(board, pid, cardData, t))) continue
-            if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
-            if (effect.phase !== undefined && board.phase !== effect.phase) continue
-            if (effect.turn === "own" && pid !== board.turnPlayer) continue
-            if (effect.turn === "opponent" && pid === board.turnPlayer) continue
-            noteCoverage(effect, "reductionAlsoColor")
-            if (effect.color === undefined) continue
-            // limitPerSource（BS25-064「[赤]1つを[極]としても扱う」）：発生源ごとに1つだけ。複数の発生源は加算（Q22588）
-            if (effect.limitPerSource === 1) {
-                const prev = out.find((e) => e.color === effect.color && e.cap !== undefined && e.fromSymbol === effect.fromSymbol)
-                if (prev) prev.cap! += 1
-                else out.push({ color: effect.color, cap: 1, ...(effect.fromSymbol !== undefined ? { fromSymbol: effect.fromSymbol } : {}) })
-            } else {
-                out.push({ color: effect.color })
+    if (fromHand) {
+        for (const source of effectSources(board, pid)) {
+            const level = currentLevel(source).level
+            for (const effect of card(source.cardId).effects) {
+                if (effect.kind !== "reductionAlsoColor" || effect.scope === "self" || !entryActive(board, pid, source, effect, level)) continue
+                if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, "hand")) continue
+                if (effect.cardTypes !== undefined && !effect.cardTypes.some((t) => cardIsType(board, pid, cardData, t))) continue
+                if (effect.familyFilter !== undefined && !cardHasFamily(board, pid, cardData, effect.familyFilter)) continue
+                if (effect.phase !== undefined && board.phase !== effect.phase) continue
+                if (effect.turn === "own" && pid !== board.turnPlayer) continue
+                if (effect.turn === "opponent" && pid === board.turnPlayer) continue
+                noteCoverage(effect, "reductionAlsoColor")
+                if (effect.color === undefined) continue
+                // limitPerSource（BS25-064「[赤]1つを[極]としても扱う」）：発生源ごとに1つだけ。複数の発生源は加算（Q22588）
+                if (effect.limitPerSource === 1) {
+                    const prev = out.find((e) => e.color === effect.color && e.cap !== undefined && e.fromSymbol === effect.fromSymbol)
+                    if (prev) prev.cap! += 1
+                    else out.push({ color: effect.color, cap: 1, ...(effect.fromSymbol !== undefined ? { fromSymbol: effect.fromSymbol } : {}) })
+                } else {
+                    out.push({ color: effect.color })
+                }
             }
         }
     }
-    // scope:"self"：召喚するカード自身のエントリ。場の発生源ではないので、レベルは見ない（手札のカードにレベルは無い）
+    // scope:"self"：召喚/マジック使用するカード自身のエントリ。場の発生源ではないので、レベルは見ない（手札のカードにレベルは無い）
+    const useKey = isMagicUse ? "magic" : "summon"
     for (const effect of cardData.effects) {
         if (effect.kind !== "reductionAlsoColor" || effect.scope !== "self") continue
-        if (effect.on !== undefined && !effect.on.includes("summon")) continue
+        if (effect.on !== undefined && !effect.on.includes(useKey)) continue
         noteCoverage(effect, "reductionAlsoColor")
         for (const c of effect.colors ?? []) out.push({ color: c })
     }
@@ -1608,7 +1611,7 @@ export function effectiveCost(
                     flashSummonFullReduction(board, pid, cardData.cardId, flashZone) ||
                     selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0 ||
                     hasFieldFullReduction(board, pid, cardData, symMode, fromHandExact))
-            const alsoEntries = flashOwnCost === undefined && fromHand ? reductionAlsoColors(board, pid, cardData) : []
+            const alsoEntries = flashOwnCost === undefined ? reductionAlsoColors(board, pid, cardData, isMagicUse, fromHand) : []
             const alsoColors: (Color | "ultimate")[] = alsoEntries.map((e) => e.color)
             // 極・神の枠はそのシンボルと、シンボルを足す効果だけで埋まる（トラッシュ・《継召》は色のシンボルだけ）
             const symFx = activeSummoningSymbolEffects(board, pid, cardData, fromHandExact, symMode)

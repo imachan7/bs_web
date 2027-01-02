@@ -54,6 +54,7 @@ export type FlashSummonCondition = {
     ownNexusHasFamily?: string // 自分のフィールドにこの系統を持つネクサスがあるとき（F5054-7・SD52-001-1）
     ownSixColorSpiritOrNexus?: true // 自分のフィールドに6色（1枚で6色）のスピリット/ネクサス（創界神ネクサスを含む）があるとき（F5558-13・SD57-X01-1）
     ownCount?: { atLeast: number; atMost?: number } | { atLeast?: undefined; atMost: number } // 自分のカウント数の範囲（F53A-7・BS53-033。空オブジェクトは不可）
+    anyOf?: FlashSummonCondition[] // いずれか1つを満たすとき（C17A-2・CB17-013）
 } & ({ count?: undefined; atLeast?: undefined } | { count: FlashSummonCounter; atLeast: number })
 
 // whileCombined を持つ効果エントリには合体先の種類（hostKinds）を書ける（神話ブレイヴでは CardDataSource で必須）

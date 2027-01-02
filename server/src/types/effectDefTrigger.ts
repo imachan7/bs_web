@@ -926,7 +926,7 @@ export type EffectDefTrigger =
           kind: "trashReturnOnNameSummoned"
           levels: null
           on: ("summoned" | "kourin")[]
-          nameIncludes: string // カード名の部分一致（「カード名に「〜」を含む」）。nameIs と同時指定不可
+          nameIncludes: string | string[] // カード名の部分一致（「カード名に「〜」を含む」）。配列は OR。nameIs と同時指定不可
           nameIs?: never
           family?: FamilyFilter
           team?: string
@@ -961,7 +961,7 @@ export type EffectDefTrigger =
           kind: "trashReturnOnNameSummoned"
           levels: null
           on: ("summoned" | "kourin")[]
-          nameIncludes: string
+          nameIncludes: string | string[]
           nameIs?: never
           family?: FamilyFilter
           team?: string
