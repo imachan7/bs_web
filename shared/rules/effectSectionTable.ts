@@ -42,6 +42,7 @@ export const EFFECT_SECTION_TABLE: Readonly<Record<string, number>> = {
     "CB13-048-e1": 0,
     "CB13-048-e2a": 1,
     "CB13-048-e2b": 1,
+    "CB13-049-e1": 0,
     "CB13-065-e1": 0,
     "CB13-077-e2": 0,
     "CB13-078-e2": 1,
