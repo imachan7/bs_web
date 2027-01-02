@@ -43,7 +43,7 @@ console.log("=== 前提: カードの機械確認 ===")
     assert(getCard(DECADE_KABUTO).name === "ディケイドカブト" && getCard(DECADE_KABUTO).family.includes("仮面"), "DECADE_KABUTOは仮面")
     assert(getCard(GHOST).name === "仮面ライダーゴースト オレ魂" && getCard(GHOST).cost === 3, "GHOSTはコスト3")
     assert(getCard(FOURZE).name === "仮面ライダーフォーゼ ベースステイツ" && getCard(FOURZE).family.includes("武装"), "FOURZEは仮面＆武装")
-    assert(getCard(FOURZE2).name === "仮面ライダーフォーゼ ベースステイツ ［2］", "FOURZE2はフォーゼ［2］")
+    assert(getCard(FOURZE2).deckName === "仮面ライダーフォーゼ ベースステイツ ［2］", "FOURZE2はフォーゼ［2］")
     assert(getCard(WOZ_CHANGE).name === "仮面ライダーウォズ フューチャーリング クイズ", "WOZ_CHANGEはウォズ")
     assert(getCard(FLARE_MAGIC).name === "アルティメットフレア" && getCard(FLARE_MAGIC).type === "magic", "FLARE_MAGICはマジック")
 }

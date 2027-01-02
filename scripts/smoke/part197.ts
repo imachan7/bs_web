@@ -758,7 +758,16 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 // 《神託》で置いた札（表裏のあるカードと、ふつうのカード1枚ずつ）。効果はトラッシュのこの札を動かす
                 const oracleInfo = event === "ownOraclePlaced" ? { oraclePlacedCardIds: ["BS52-057", "BS01-002"] } : undefined
                 if (oracleInfo) s.players.p1.trashCards.push(...oracleInfo.oraclePlacedCardIds)
-                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(oracleInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
+                // ownTrashCardPlaced（C15A-10・CB15-017-e2）は置かれたカードのIDを渡す
+                const trashPlacedInfo = event === "ownTrashCardPlaced"
+                    ? (() => {
+                          const pp = (entry["placedPick"] ?? {}) as { nameIncludes?: string | string[] }
+                          const names = typeof pp.nameIncludes === "string" ? [pp.nameIncludes] : Array.isArray(pp.nameIncludes) ? pp.nameIncludes : []
+                          const card = CARDS.find((c) => names.length === 0 || names.some((n) => c.name.includes(n)))
+                          return card ? { trashPlacedCardIds: [card.cardId] } : undefined
+                      })()
+                    : undefined
+                const causeInfo8 = { ...causeInfo7, ...(event === "opponentSpiritLeftByOwnSpirit" ? { causeFamilies: entry["causeFamilies"] as string[] } : {}), ...(byAttackInfo ?? {}), ...(changeInfo ?? {}), ...(lostInfo ?? {}), ...(oracleInfo ?? {}), ...(trashPlacedInfo ?? {}), ...(fromHandInfo ?? {}), ...(summonedFromInfo ?? {}), ...(vanishInfo ?? {}), ...(waitingNexusInfo ?? {}), ...(byAnyEffectInfo ?? {}), ...(byEffectInfo ?? {}), ...(bySelfSummonInfo ?? {}), ...(summonedTargetInfo ?? {}), ...(anyHandInfo ?? {}), ...(kourinInfo ?? {}), ...(soutenInfo ?? {}), ...(coresGainedInfo ?? {}), ...(gwDeployInfo ?? {}) }
                 if (event === "opponentHandAdded" && entry["sourceTypes"] !== undefined) {
                     const st = (entry["sourceTypes"] as string[])[0] ?? "spirit"
                     s.currentEffectSource = { pid: "p2", colors: ["red"], type: st as never, cardId: "BS01-002" }

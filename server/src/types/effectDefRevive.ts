@@ -166,11 +166,11 @@ export const REVIVE_ON_DESTROY_SCOPE_AXES: Record<ReviveOnDestroyScope, readonly
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
         "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
-    // ownAll と同じ経路だが対象は選んだ1体だけ（戻し経路 bounceStayChoice は chosenInstance を見ない）
+    // ownAll と同じ経路だが対象は選んだ1体だけ（C15B-8：戻し経路 bounceStayChoice・bounceGate も chosenInstance を見る）
     chosenInstance: [
         "perDestroyed", "pickMany", "reviveGroupAll", "whileCombined", "whileKourin", "lentOnly", "optional", "filter",
         "keywordFilter", "minFamilies", "phaseTurn", "then", "thenOnlyIfSourceOnField", "thenOnlyIfSourceSelf", "oncePerTurn", "limit", "condition",
-        "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "onVanishByOpponent", "alsoOnVanishByOpponent",
+        "alsoVoidCoreToReserve", "alsoVoidCoreToRevived", "alsoOnReturn", "returnOnly", "onVanishByOpponent", "alsoOnVanishByOpponent",
     ],
     // 相手側の発生源の経路。確認・コスト支払い・then・alsoVoidCoreToReserve は
     // 破壊された側の持ち主に対して解決されるため、書くと支払者・受益者が逆になる。

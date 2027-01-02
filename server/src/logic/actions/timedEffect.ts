@@ -1195,7 +1195,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
         }
-        const record = { content: [{ type: "symbolAdd" as const, color: content.color, count }], target: { kind: "instance" as const, instanceId: fixed.instanceId }, until: action.duration, ownerPid: owner }
+        const record = { content: [{ type: "symbolAdd" as const, color: content.color, count, ...(content.activeWhile !== undefined ? { activeWhile: content.activeWhile } : {}) }], target: { kind: "instance" as const, instanceId: fixed.instanceId }, until: action.duration, ownerPid: owner }
         if (typeof action.whileEntry === "object") recordWhileEntry(ctx, { ...record, whileEntry: action.whileEntry })
         else recordFrom(ctx, record)
         log(state, `${sourceName}：${getCard(fixed.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
@@ -1228,7 +1228,7 @@ function placeSymbolOrCost(ctx: Parameters<ActionHandler<"timedEffect">>[0], act
             log(state, `${sourceName}：シンボルを追加しなかった。`)
             return
         }
-        recordFrom(ctx, { content: [{ type: "symbolAdd", color: content.color, count }], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
+        recordFrom(ctx, { content: [{ type: "symbolAdd", color: content.color, count, ...(content.activeWhile !== undefined ? { activeWhile: content.activeWhile } : {}) }], target: { kind: "instance", instanceId: target.instanceId }, until: action.duration, ownerPid: owner })
         log(state, `${sourceName}：${getCard(target.cardId).name}に、${untilText}${symbolLabel(content.color)}シンボル${count}つを追加した。`)
         if (chosen.length + 1 < total) ctx.resolve({ ...action, chosenIds: [...chosen, target.instanceId] })
         return

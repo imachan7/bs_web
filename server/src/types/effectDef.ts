@@ -186,6 +186,7 @@ type EffectDefBase =
           costAs?: number // フラッシュ召喚時の総コスト置換（①総コスト決定の値。軽減は効く。【雷神速】Q6287）
           fixedCost?: number // フラッシュ召喚時の固定コスト支払い（軽減は効かない。余分コスト summonSurcharge は別に加算。BS45-058）
           ownCost?: { total: number; reduction: Color[] } // 効果に書かれた総コストと軽減で支払う（costAs・fixedCost とは併用しない）。手札のカードのコスト・軽減を変える効果は受けない（【武力介入】Q1236）
+          fullReduction?: true // C15A-8（CB15-025）：この効果で召喚するとき軽減シンボルすべてを満たす
           skipOracle?: true // この効果で召喚したとき《神託》は発揮されない（BS45-058）
           requireOtherHandAtLeast?: number // 「ことで」：召喚するこのカード自身以外の自分の手札がこの枚数以上ないと召喚できない（BS49-X02・Q7853）
           trashExcludeCostMod?: { pick: CardPick; max: number; amountPerCard: number } // この効果で召喚するとき、自分のトラッシュの pick に合うカードを max 枚までゲームから除外することで、1枚につきコストを amountPerCard だけ変更する（負の値で軽減。軽減シンボルはその後に適用：F54C-10・BS54-X06・Q8556）

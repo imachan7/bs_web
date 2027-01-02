@@ -280,6 +280,7 @@ export function countEffectCounter(
     if (counter === "lastFunsaiTotal") return state.lastFunsai?.total ?? 0
     if (counter === "lastFunsaiSpirits") return state.lastFunsai?.spirits ?? 0
     if (counter === "lastMilledMagic") return state.lastDeckMill?.cardIds.filter((id) => isMagicCard(getCard(id), "trash", state, owner)).length ?? 0
+    if (counter === "lastMilledCost") return state.lastDeckMill?.cardIds.reduce((sum, id) => sum + getCard(id).cost, 0) ?? 0
     // F7（BS31-019-2）：直前の破棄のうち pick に合う枚数。破棄が0枚のときは空の記録で上書き
     // されている（millDeck）ので、前の破棄を数えない
     if (typeof counter === "object" && "lastMilled" in counter) {
@@ -340,7 +341,7 @@ export function countEffectCounter(
         const filter = counter.opponentSpirits as unknown as ResolvedTargetFilter
         return countSpiritsWeighted(state, owner, opp, (s) => matchesTarget(state, opp, s, filter), sourceType, filter)
     }
-    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
+    if ("opponentHandCards" in counter || "opponentTrashCards" in counter || "ownTrashCards" in counter || "ownTrashDistinctNames" in counter || "ownTegamotoCards" in counter || "opponentTegamotoCards" in counter || "selfKourinOrigins" in counter || "allFieldKourinOrigins" in counter || "ownFieldMagics" in counter) {
         return countZoneCards(state, owner, opp, self, counter)
     }
     // { ownCardsWithColor }：自分のフィールド・トラッシュ等の、指定色を1色でも含むカードの枚数（G50-32・BS50-X01。Q7985）

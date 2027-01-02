@@ -93,7 +93,7 @@ console.log("=== BSC19-035-3 【合体時】Lv2 疲労状態でブロックで�
 {
     const MECHAGODZILLA = "BSC19-035" // メカゴジラ［1993］（白・コスト5）
     const BRAVE = "BS19-074" // 砲獣アークィドリー（白ブレイヴ。合体条件コスト4以上）
-    assert(getCard(MECHAGODZILLA).name === "メカゴジラ［1993］", "MECHAGODZILLAはメカゴジラ［1993］")
+    assert(getCard(MECHAGODZILLA).deckName === "メカゴジラ［1993］", "MECHAGODZILLAはメカゴジラ［1993］")
     assert(getCard(BRAVE).type === "brave", "BRAVEはブレイヴ")
 
     const setup = (seed: string, combine: boolean) => {
@@ -123,7 +123,7 @@ console.log("=== BSC19-035-3 【合体時】Lv2 疲労状態でブロックで�
 console.log("=== BSC19-033-1 Lv2 ブロック時 BP5000以下の相手1体を疲労させる（coverage 用） ===")
 {
     const JAGUAR = "BSC19-033" // ジェット・ジャガー［1973］（白・コスト4）
-    assert(getCard(JAGUAR).name === "ジェット・ジャガー［1973］", "JAGUARはジェット・ジャガー［1973］")
+    assert(getCard(JAGUAR).deckName === "ジェット・ジャガー［1973］", "JAGUARはジェット・ジャガー［1973］")
     const s = game("jet-jaguar-block-exhaust")
     const attacker = put(s, "p1", "BSC19-029", 2) // スターファルコン Lv2 BP6000（BP5000超で候補外）
     const bystander = put(s, "p1", VANILLA)

@@ -10,7 +10,7 @@ import { findBattler, getCard, log, opponentOf, pushResumeFrames, recollectNewTr
 import { eventBurstsFrame, fireEventBursts, fireFieldEventTriggers, fireTrigger, instColors } from "./EffectModules"
 import { consumeNextAttackTimedEffects } from "./state/continuous"
 import { exhaustedEvents } from "./state/exhaust"
-import { instKind, attackEffectsTollActive, instAllCosts } from "../../../shared/rules"
+import { instKind, attackEffectsTollActive, instAllCosts, instPrimaryName } from "../../../shared/rules"
 import { grantedFamilies } from "./removal"
 import { presentAtDeclare } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
@@ -99,7 +99,7 @@ export function collectAttackTriggers(
     for (const a of attackers) {
         const cur = a.inst
         const colors = instColors(cur)
-        const attacked = { costs: instAllCosts(cur), attacker: { kind: instKind(cur), families: grantedFamilies(state, pid, cur) } }
+        const attacked = { costs: instAllCosts(cur), attacker: { kind: instKind(cur), families: grantedFamilies(state, pid, cur), names: [instPrimaryName(cur), ...(cur.namesAsContinuous ?? [])] } }
         const anyEvents = [
             { pid, event: "anySpiritAttacked" as const, info: attacked },
             { pid: opponentOf(pid), event: "anySpiritAttacked" as const, info: attacked },

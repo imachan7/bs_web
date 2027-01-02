@@ -68,6 +68,7 @@ export type IfCond =
     | { firstTurnOfGame: true } // ゲームの1ターン目（先攻の最初のターンだけ。後攻の最初のターンは2ターン目なので不成立。Q7728・F48-12・BS48-058）
     | { selfSummonedBy: string }
     | { selfSummonedByEffect: "own" | "any" } // 効果で召喚されている（"own"＝自分の効果限定 PB16-D02-1、"any"＝自分・相手の効果を問わない BS41-017-1。通常の召喚では偽）
+    | { selfSummonedByOwnCardName: string } // C15A-18（CB15-028）：自分の指定カード名（［2］等の同名正規化一致）の効果で召喚されていたとき
     | { selfSummonedFrom: SummonedFrom }
     | { lastBuffed: TargetFilter }
     | { lastTargetMatches: TargetFilter }

@@ -328,6 +328,8 @@ export function fireFieldEventTriggers(
         uTriggerHitCardIds?: string[]
         // event: "opponentUTriggerPlaced" 限定：相手のUトリガーで自分のデッキからトラッシュに置かれた札の cardId（placedPick の判定と、moveCards.onlyEventCard の候補に使う）
         uTriggerPlacedCardIds?: string[]
+        // event: "ownTrashCardPlaced" 限定：自分のトラッシュに置かれた札の cardId（C15A-10・CB15-017。placedPick の判定に使う）
+        trashPlacedCardIds?: readonly string[]
         // event: "ownBurstDiscardedByOpponent" 限定：破棄されたバーストの cardId（activateBurstIgnoringCondition の from:"discarded" へ bindEventAction が結ぶ。BS28-040）。
         // event: "ownHandDiscardedByEffect" では破棄された手札の cardId 一覧（discardedPick が読む。BS43-064-2）
         discardedCardIds?: string[]
@@ -992,7 +994,7 @@ export function fireFieldEventTriggers(
             if (effect.freeSummonOnly && eventInfo?.paidCost !== false) continue
             if (effect.byEffectOnly && (event === "anySpiritRefreshed" ? eventInfo?.refreshSourceType === undefined : eventInfo?.byEffect !== true)) continue
             if (effect.hitCardPick && !eventInfo?.uTriggerHitCardIds?.some((id) => matchesPick(id, effect.hitCardPick!))) continue
-            if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!, undefined, undefined, state, pid))) continue
+            if (effect.placedPick && !(eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds ?? eventInfo?.trashPlacedCardIds)?.some((id) => matchesPick(id, effect.placedPick!, undefined, undefined, state, pid))) continue
             if (effect.magicPick && !(eventInfo?.magicCardId && matchesPick(eventInfo.magicCardId, effect.magicPick))) continue
             if (effect.placedMagicPick && !(eventInfo?.placedMagicCardId && matchesPick(eventInfo.placedMagicCardId, effect.placedMagicPick))) continue
             // 「ターンに2回しか使えない」：実際に無償使用した回数（confirmで断った・候補が無かった場合は含まない）で絞る
@@ -1622,6 +1624,12 @@ export function notifyHandPlacedToTegamotoOrTrash(state: GameState, pid: PlayerI
     fireFieldEventTriggers(state, pid, "ownHandDiscardedOrPlacedToTegamotoOrTrash", undefined, undefined, undefined, cardIds.length, { discardedCardIds: cardIds })
 }
 
+// 自分のトラッシュにカードが置かれた出来事（C15A-10・CB15-017）。notifyTrashGained から呼ぶ
+export function notifyOwnTrashCardPlaced(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
+    if (cardIds.length < 1 || state.winner) return
+    fireFieldEventTriggers(state, pid, "ownTrashCardPlaced", undefined, undefined, undefined, cardIds.length, { trashPlacedCardIds: cardIds })
+}
+
 // 手札からカードが離れたプレイヤー(pid)の相手側フィールドから発火する内部関数（BS39-X06 Lv3）。
 // 各所からは直接呼ばず queueHandReduced で積み、fireQueuedHandReduced からここへ渡す
 function notifyHandReduced(state: GameState, pid: PlayerId, count = 1): void {
@@ -1823,7 +1831,7 @@ export function resolveCollected(state: GameState, items: CollectedTrigger[]): v
 // action に入れるので、確認の中断や後回しのフレームを挟んでも対象が一緒に運ばれる（CLAUDE.md 設計の3原則の3）
 function bindEventAction(
     effect: { action: EffectAction; placedPick?: CardPick },
-    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; oraclePlacedCardIds?: string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[]; keywordCardId?: string } | undefined,
+    eventInfo: { eventTargetIds?: string[]; vanished?: boolean; uTriggerPlacedCardIds?: string[]; oraclePlacedCardIds?: string[]; trashPlacedCardIds?: readonly string[]; discardedCardIds?: string[]; destroyedGroupIds?: string[]; lifeReduced?: number; costs?: number[]; effectOwnerPid?: PlayerId; burstColors?: Color[]; burstCost?: number; openedCostTotal?: number; keywordTrashedCardIds?: string[]; keywordCardId?: string } | undefined,
     handGainerPid?: PlayerId,
     state?: GameState,
     pid?: PlayerId,
@@ -1843,7 +1851,7 @@ function bindEventAction(
         eventInfo?.effectOwnerPid,
     ), eventInfo?.burstColors), handGainerPid), eventInfo?.burstCost), eventCount)
     const action = withOpenedCostTotal(bound, eventInfo?.openedCostTotal)
-    const placed = eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds
+    const placed = eventInfo?.uTriggerPlacedCardIds ?? eventInfo?.oraclePlacedCardIds ?? eventInfo?.trashPlacedCardIds
     if (placed !== undefined) return withEventCards(action, placed.filter((id) => matchesPick(id, effect.placedPick ?? {}, undefined, undefined, state, pid)))
     // その【増食】でトラッシュに置かれたカードすべて（BS36-X05。#1567）
     const trashed = eventInfo?.keywordTrashedCardIds

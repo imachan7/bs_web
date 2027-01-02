@@ -2006,7 +2006,7 @@ const PICK_FIELD_NAMES = new Set([
     "pick", "picks", "milledPick", "magicPick", "hitCardPick", "placedPick", "placedMagicPick", "stackedPick",
     "guardIfHitCard", "summonedPick", "destroySelfIf", "until",
     "last", "lastAll", "ownMagicUsedThisTurn", "uTriggerHitCard",
-    "lastMilled", "ownTrashCards", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
+    "lastMilled", "ownTrashCards", "ownTrashDistinctNames", "ownTegamotoCards", "opponentTegamotoCards", "ownFieldMagics", "ownTrash", "selfKourinOrigins", "allFieldKourinOrigins",
 ])
 
 function checkPickObject(
@@ -3282,7 +3282,7 @@ const INTERNAL_ACTIONS = (() => {
 })()
 
 // 器の PR とカード移行の PR を分けるため（REFACTOR_PLAN §2.2）、器だけ入った時点ではまだ未使用になる。移行の PR で必ず消す
-const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12", "BS55-TCP10_B"]) // BS53-CP09〜12・BS55-TCP10_B＝シンボルを持たない創界神ネクサス（staging の symbol は []）
+const SYMBOLLESS_VERIFIED = new Set<string>(["PB13-05", "P17-06", "CB10-013", "BS52-X08", "BS53-CP09", "BS53-CP10", "BS53-CP11", "BS53-CP12", "BS55-TCP10_B", "CB15-XX01"]) // BS53-CP09〜12・BS55-TCP10_B＝シンボルを持たない創界神ネクサス（staging の symbol は []）
 const AWAITING_MIGRATION = new Set<string>([
     "tenshin",
     // 転醒編のカード（SD55-006・SD55-X01・BS52-RV006 ほか）で使う

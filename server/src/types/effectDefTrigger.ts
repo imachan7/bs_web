@@ -31,6 +31,7 @@ export type BurstAlsoOnTrigger =
     | { kind: "ownSpiritSummonedByEffect" } // 自分のスピリットが効果で召喚されたとき（F55A-6・BS55-023・Q8626）
     | { kind: "ownSpiritSummoned"; filter: ResolvedTargetFilter } // 条件に合う自分のスピリットが召喚されたとき（F55A-6・BS55-024・Q8632）
     | { kind: "ownSpiritAttacked"; family: FamilyFilter; minCost: number } // 指定系統・コスト以上の自分のスピリットがアタックしたとき（F55B-3・BS55-047・Q8661・Q8662：宣言時点で判定し場の全効果解決後に発揮）
+    | { kind: "ownSpiritAttacked"; nameIncludes: string[] } // CB15-027（Q14428）：指定語のいずれかをカード名に含む自分のスピリットがアタックしたとき（宣言時点で判定し場の全効果解決後に発揮）
     | { kind: "ownLifeIncreased" } // 自分のライフが増えたとき（F55A-6・BS55-057・Q8680：通常のバースト同様、場の全効果解決後に発揮）
 
 export type EffectDefTrigger =
@@ -115,6 +116,7 @@ export type EffectDefTrigger =
           separateEffect?: true // 『』の見出しの区切り。このエントリから別の見出しの効果になる（BS13-049イリテバンが借りる単位。2026-11-16 ユーザー確認）
           combinedBraveColors?: Color[] // 合体中のブレイヴのいずれかがこの色を持つとき（多色は1色でも該当。2026-09-07確認）
           action: EffectAction
+          colorlessColorOnly?: true // C15A-16（CB15-029・Q14433・Q14434）：この効果の解決中だけスピリットの色を無色として扱う（シンボルの色は維持・解決後に元に戻る）
           optional: boolean // 「〜できる」＝任意。interactiveTargetsでは発動確認を出す
           eventTarget?: "use" | "ignore" // onBlock/onBlocked/onBattleStart/onBattleResolve/onBattleEnd では必須。"ignore"＝行動に渡さない（condition 等の判定には常に渡す）
           oncePerTurn?: true // 発生源1体につきターン1回
@@ -489,7 +491,6 @@ export type EffectDefTrigger =
           cardPick?: CardPick // ownKeywordActivated（keyword:"accel" 等）限定。使ったカードの番号（eventInfo.keywordCardId）を印刷の色・系統等で絞る（BS42-012・023・086。Q6714）
           magicHasEndAttackStep?: true // opponentMagicUsed 限定。使ったマジックの効果に「アタックステップを終了する」（endAttackStep／endAttackStepAfterBattle）が含まれるときだけ発揮（BS25-011。Q4747）
           hitCardPick?: CardPick // ownUTriggerHit 限定。ヒットした札のうち1枚でも合えば発揮（ダブルヒットでも1回。eventInfo.uTriggerHitCardIds で判定）
-          placedPick?: CardPick // opponentUTriggerPlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
           placedMagicPick?: CardPick // ownFieldMagicPlaced 限定。置かれたマジックカードが pick に合うときだけ発揮（【歌】は typeTag:"歌"。F47-41）
           stackedPick?: CardPick // ownKourinStacking／ownKourinStacked 限定。《煌臨》で重ねる／重ねたカードの絞り込み（色・系統・コスト。eventInfo.kourinCardId で判定。BS40-018-2・030-2・061-2。#1914）
           kourinKind?: "god" // ownKourinStacking／ownKourinStacked 限定。《神煌臨》のときだけ発火（C-15・BSC33-040。Q12283）
@@ -535,20 +536,39 @@ export type EffectDefTrigger =
                 to?: "hand" // hand＝手札戻し限定（F49-18）
                 whileBlocking?: true // ブロック中限定（F49-18）
                 handPlacedPick?: never
+                placedPick?: never
             }
           | {
                 event: "ownHandDiscardedOrPlacedToTegamotoOrTrash"
                 handPlacedPick: CardPick // 手札から破棄されたか手元/トラッシュに置かれたカードの絞り込み（必須。F5253-32・BS53-056）
+                placedPick?: never
                 source?: never
                 to?: never
                 whileBlocking?: never
             }
           | {
-                event: Exclude<FieldEvent, "opponentSpiritReturned" | "ownHandDiscardedOrPlacedToTegamotoOrTrash">
+                event: "ownTrashCardPlaced"
+                placedPick: CardPick // C15A-10（CB15-017）：自分のトラッシュに置かれたカードの絞り込み（必須）
+                handPlacedPick?: never
+                source?: never
+                to?: never
+                whileBlocking?: never
+            }
+          | {
+                event: "opponentUTriggerPlaced" | "ownOraclePlaced"
+                placedPick?: CardPick // opponentUTriggerPlaced / ownOraclePlaced 限定。置かれた札のうち合うものが1枚でもあれば発揮し、onlyEventCard の候補は合う札だけになる
+                handPlacedPick?: never
+                source?: never
+                to?: never
+                whileBlocking?: never
+            }
+          | {
+                event: Exclude<FieldEvent, "opponentSpiritReturned" | "ownHandDiscardedOrPlacedToTegamotoOrTrash" | "ownTrashCardPlaced" | "opponentUTriggerPlaced" | "ownOraclePlaced">
                 source?: never
                 to?: never
                 whileBlocking?: never
                 handPlacedPick?: never
+                placedPick?: never
             }
       ))
     | {
@@ -1054,4 +1074,12 @@ export type EffectDefTrigger =
           oncePerTurn: true
           onceScope: "name"
           action: EffectAction
+      }
+    | {
+          // C15A-13（CB15-022・Q14416〜Q14418）：指定ターンに破壊されてトラッシュに置かれたとき、トラッシュのこのカードを《煌臨》できる
+          id: string
+          kind: "kourinFromTrashOnDestroyed"
+          levels: null
+          turn: "own" | "opponent" | "both"
+          soul: "treatAsPlaced" | "asPrinted"
       }

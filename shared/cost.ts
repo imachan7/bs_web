@@ -17,10 +17,10 @@ import { deckCountOf, type Board } from "./board"
 import { card } from "./cardDb"
 import { entryActive } from "./rules/effectStop"
 import { hostsForWhileCombined } from "./rules/imajin"
-import { flashSummonCostAs, flashSummonFixedCost, flashSummonKeyword, flashSummonOwnCost, flashSummonTrashExcludeCostDelta, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
+import { flashSummonCostAs, flashSummonFixedCost, flashSummonFullReduction, flashSummonKeyword, flashSummonOwnCost, flashSummonTrashExcludeCostDelta, hasShinsokuNamedEffect, isFlashFreeSummon } from "./rules/flashSummon"
 import { checkAuraCondition } from "./rules/bp"
 import { matchesTarget } from "./rules/targetFilter"
-import { countTegamotoCards, hasTriggeredEffect } from "./rules/cardPick"
+import { countTegamotoCards, hasTriggeredEffect, matchesPick } from "./rules/cardPick"
 import { resolveSelfCostAs } from "./rules/selfCostAs"
 import { selfHasSoulCore, soulCoreInZone } from "./rules/soulCore"
 import { isOpponentSpiritSuppressedDuringSummon, type SummonSuppressionContext } from "./rules/summonSuppression"
@@ -827,6 +827,9 @@ function selfSummonCostConditionMet(
         return ownFieldNameAtLeastMet(board, pid, cond.ownFieldNameAtLeast)
     } else if ("ownInBattleMatches" in cond) {
         return checkAuraCondition(board, pid, cond)
+    } else if ("ownTrashCountAtLeast" in cond) {
+        const { pick, count } = cond.ownTrashCountAtLeast
+        return me.trashCards.filter((id) => cardMatchesSummonPick(card(id), pick, board, pid)).length >= count
     }
     const _exhaustive: never = cond
     return unknownCondition("selfSummonCost", _exhaustive)
@@ -1276,7 +1279,8 @@ export function selfMillDeckSpec(
     return { maxCount: e.maxCount, per: e.per ?? -1 }
 }
 
-function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData, viaSoryo = false): CardType[] | "all" | null {
+// from＝軽減するカードの置き場（手札・手元のほかは undefined）
+function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData, viaSoryo: boolean, from: "hand" | "tegamoto" | undefined): CardType[] | "all" | null {
     // お互いのトラッシュの凍結（PX19）の間は、トラッシュのシンボルで軽減できない（2026-10-31 ユーザー確認）
     if (trashFrozen(board)) return null
     let allowed: CardType[] | null = null
@@ -1296,6 +1300,11 @@ function hasTrashSymbolReduction(board: Board, pid: PlayerId, cardData: CardData
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "trashSymbolReduction" || effect.scope !== "ownHand") continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
+            if (effect.zones !== undefined) {
+                // 「手札/手元にある〜カードすべては」（CB15-CP04）：召喚・配置・マジックの使用のどれでも軽減する（Q23874）
+                if (from === undefined || !effect.zones.includes(from)) continue
+                if (!matchesPick(cardData.cardId, effect.pick, undefined, undefined, board, pid, from === "hand" ? "hand" : "other")) continue
+            }
             if (effect.cardType !== undefined && !cardIsType(board, pid, cardData, effect.cardType)) continue
             if (effect.cardColor !== undefined && !cardHasColor(cardData, effect.cardColor, "hand")) continue
             noteCoverage(effect, "trashSymbolReduction")
@@ -1587,10 +1596,11 @@ export function effectiveCost(
             // 軽減できる（ループの外で1回だけ判定し、色ごとには呼ばない）
             const fromHandExact = fromHand && origin === undefined
             const symMode = isMagicUse ? "magic" : cardData.type === "nexus" ? "deploy" : "summon"
-            const withTrash = hasTrashSymbolReduction(board, pid, cardData, viaSoryo)
+            const withTrash = hasTrashSymbolReduction(board, pid, cardData, viaSoryo, zoneOrigin === "tegamoto" ? "tegamoto" : fromHandExact ? "hand" : undefined)
             const fullReduction =
                 flashOwnCost === undefined &&
                 (forceFullReduction ||
+                    flashSummonFullReduction(board, pid, cardData.cardId, flashZone) ||
                     selfSummonCostNotes(board, pid, cardData, "fullReduction", viaSoryo).length > 0 ||
                     hasFieldFullReduction(board, pid, cardData, symMode, fromHandExact))
             const alsoEntries = flashOwnCost === undefined && fromHand ? reductionAlsoColors(board, pid, cardData) : []

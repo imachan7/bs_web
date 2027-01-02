@@ -619,14 +619,14 @@ export function fireTrigger(
                           }
                         : undefined,
                     // 発生源のカードはエントリの持ち主（合体中のブレイヴならブレイヴ。self はホストのまま。#1099）
-                    { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
+                    { targetInstanceId: effect.eventTarget === "ignore" ? undefined : targetInstanceId, sourceCardId: entry.src.cardId, sourceInstanceId: entry.src.instanceId, ...(effect.colorlessColorOnly === true ? { sourceColors: [] } : {}), ...(paidWithSoulCore === true ? { paidWithSoulCore: true as const } : {}), ...(soulCoreAtLeave === true ? { soulCoreAtLeave: true as const } : {}) },
                 )
             } else {
                 // 中の pay が確認で止まると、下の effectFizzled による巻き戻しは再開前に通り過ぎる。断った／不発のときに戻せるよう pay に渡す
                 const raw = actOf(effect.action)
                 const action = effect.oncePerTurn === true ? markPays(raw, { onceRevert: { instanceId: onceTarget.instanceId, effectId: effect.id } }) : raw
                 // self はホストでも発生源はエントリの持ち主（合体中ブレイヴならブレイヴ。通知・名前は発生源で出す。#1113）
-                resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore, soulCoreAtLeave)
+                resolveAction(state, owner, selfInstance, action, effect.eventTarget === "ignore" ? undefined : targetInstanceId, effect.colorlessColorOnly === true ? [] : undefined, undefined, undefined, undefined, entry.src.cardId, undefined, undefined, entry.src.instanceId, undefined, paidWithSoulCore, soulCoreAtLeave)
             }
         // コストを払えないなどで何も起きなかったら、「ターンに1回」の消費を戻す
         if (effect.oncePerTurn === true && state.effectFizzled) {

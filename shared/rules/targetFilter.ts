@@ -465,6 +465,11 @@ export function resolveSelfRelative(filter: ResolvedTargetFilter, self: CardInst
     return out
 }
 
+// 末尾の［2］/[2] 等を除いたゲーム中の同名正規化カード名（Q14407・Q14420）
+export function canonicalCardName(name: string): string {
+    return name.replace(/\s*[［\[]\d+[］\]]$/, "")
+}
+
 // 場の個体の基本カード名（nameAsGrant の replace:true による置換が掛かっていればそちらを返す。F45-7・BS45-014 Lv2）
 export function instPrimaryName(inst: CardInstance): string {
     return inst.nameReplacedContinuous ?? card(inst.cardId).name

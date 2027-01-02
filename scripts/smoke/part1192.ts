@@ -10,7 +10,7 @@ const VANILLA = "BS01-002" // ロクケラトプス（赤・コスト1。Lv1必�
 console.log("=== 前提: カードの機械確認 ===")
 {
     assert(getCard(WISTERIA).name === "咲月帝アルティメット・ウィステリア" && getCard(WISTERIA).type === "ultimate", "WISTERIAはアルティメット")
-    assert(getCard(GODZILLA).name === "ゴジラ［2000］" && getCard(GODZILLA).cost === 8, "GODZILLAはコスト8")
+    assert(getCard(GODZILLA).deckName === "ゴジラ［2000］" && getCard(GODZILLA).cost === 8, "GODZILLAはコスト8")
     assert(getCard(ARMOR).name === "タンク・モービル・チャーチル" && getCard(ARMOR).colors.includes("white"), "ARMORは白")
     assert(getCard(VANILLA).cost === 1, "VANILLAはコスト1")
 }

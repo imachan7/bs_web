@@ -31,6 +31,7 @@ import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { excludeCardsFromHand } from "../zones/handExclude"
 import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
+import { tryReplaceSelfHandGainWithLife } from "../selfHandGainReplace"
 import { canDiscardHand } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
 import { payCostWithSoul } from "../payCost"
@@ -1687,6 +1688,11 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             zone.push(...movedIds)
             recordMoved(state, [])
             log(state, `${player.name}：効果によって手札が増やせないため、${names}は元の場所に残った。`)
+            return
+        }
+        if (zonePid === owner && tryReplaceSelfHandGainWithLife(state, owner, self)) {
+            zone.push(...movedIds)
+            recordMoved(state, [])
             return
         }
         if (fromZone === "trash") {

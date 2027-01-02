@@ -200,6 +200,15 @@ export function countTegamotoCards(board: Board, pid: PlayerId, pick: CardPick):
     return unfiltered ? faceUp + tegamotoFaceDownCountOf(player) : faceUp
 }
 
+// トラッシュにある pick に合うカードの、カード名の種類数。両面カードは表の名前で数える（Q14532。トラッシュには表の番号で置かれる）
+export function countTrashDistinctNames(board: Board, pid: PlayerId, pick: CardPick, effectSource?: { pid: PlayerId; colors?: Color[]; type?: CardType }): number {
+    return new Set(
+        board.players[pid].trashCards
+            .filter((id) => matchesPick(id, pick, trashCardCostAs(board, pid, card(id)), undefined, board, pid, "trash", effectSource))
+            .map((id) => card(id).name),
+    ).size
+}
+
 // トラッシュにある pick に合うカードの枚数（EffectCounter と AuraCounter で共有する 1 か所）。
 // F6：トラッシュにある間のコスト置換（trashCardCostAs）でコストの絞り込みを見る
 export function countTrashCards(

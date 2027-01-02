@@ -1,6 +1,7 @@
 // if アクションの条件（IfCond）の判定。actions/control.ts から切り出した（#1523）。
 // 末尾の網羅検査で、型に軸を足して判定を書き忘れると型検査が落ちる
 import { instHasColor, instKind } from "../../../shared/rules/level"
+import { canonicalCardName, instPrimaryName } from "../../../shared/rules/targetFilter"
 import { zoneCardCostAs } from "../../../shared/cost"
 import type { ActionCtx } from "./actions/types"
 import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
@@ -181,6 +182,20 @@ export function ifCondMet(
           ? cond.selfSummonedByEffect === "own"
               ? self?.summonedByEffectActor === owner
               : self?.summonedByEffectActor !== undefined
+          : "selfSummonedByOwnCardName" in cond
+          ? (() => {
+                if (self?.summonedByEffectActor !== owner) return false
+                if (self.summonedByEffectSourceId !== undefined) {
+                    const srcInst = findInstanceAnywhere(state, self.summonedByEffectSourceId)
+                    if (srcInst !== undefined) {
+                        if (canonicalCardName(instPrimaryName(srcInst)) === cond.selfSummonedByOwnCardName) return true
+                        if ((srcInst.namesAsContinuous ?? []).some((n) => canonicalCardName(n) === cond.selfSummonedByOwnCardName)) return true
+                        return false
+                    }
+                }
+                const srcCardId = self.summonedByEffectSourceCardId
+                return srcCardId !== undefined && canonicalCardName(getCard(srcCardId).name) === cond.selfSummonedByOwnCardName
+            })()
           : "selfSummonedFrom" in cond
           ? instSummonedFrom(self, cond.selfSummonedFrom)
           : "lastBuffed" in cond

@@ -198,8 +198,8 @@ function openAttackFlash(s: GameState, attackerId: string, priority: PlayerId = 
 try {
     console.log("=== 前提: 6枚と参照カードの機械確認 ===")
     {
-        assert(getCard(ZIO_3).name === "仮面ライダージオウ ［3］", "CB09-006 は仮面ライダージオウ ［3］")
-        assert(getCard(WOZ_2).name === "仮面ライダーウォズ ［2］", "CB09-010 は仮面ライダーウォズ ［2］")
+        assert(getCard(ZIO_3).deckName === "仮面ライダージオウ ［3］", "CB09-006 は仮面ライダージオウ ［3］")
+        assert(getCard(WOZ_2).deckName === "仮面ライダーウォズ ［2］", "CB09-010 は仮面ライダーウォズ ［2］")
         assert(getCard(TRINITY).name === "仮面ライダージオウトリニティ", "CB09-030 は仮面ライダージオウトリニティ")
         assert(getCard(SAGITTARIUS).name === "サジタリウス・ゾディアーツ", "CB09-040 はサジタリウス・ゾディアーツ")
         assert(getCard(AGUMON_X).name === "アグモン -勇気の絆-", "CB11-X01 はアグモン -勇気の絆-")

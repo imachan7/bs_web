@@ -68,7 +68,7 @@ import { collectAttackTriggers } from "./attackDeclared"
 import { collectBlockTriggers } from "./blockDeclared"
 import type { CollectedTrigger } from "./blockDeclared"
 import { isTokenCard, setCardLookup } from "../../../shared/cardDb"
-import { deckCardNameKey, isBackFace } from "../../../shared/rules/cardFace"
+import { deckCardNameKey, isBackFace, splitDeckName } from "../../../shared/rules/cardFace"
 import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "../../../shared/rules/regulation"
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
@@ -87,7 +87,7 @@ export { countSymbols, currentLevel }
 // 弾ごとに分割された data/cards/BS0N.json をまとめて読む（data/loadCards.ts 参照）。
 // 読み込んだ時点で禁止・制限の適用ポリシー（deckPolicy.ts）を通す。データ側の
 // limited / limitCount は Wiki 由来の事実なので消さず、実際に効かせるかはあちらで決める
-export const ALL_CARDS: CardData[] = loadReleasedCards().map(applyDeckPolicy)
+export const ALL_CARDS: CardData[] = loadReleasedCards().map(applyDeckPolicy).map(splitDeckName)
 
 export const CARD_DB: Map<string, CardData> = new Map(
     ALL_CARDS.map((c) => [c.cardId, c]),
@@ -186,7 +186,7 @@ export function validateDeckCards(cards: Record<string, number>, regulation: Reg
         total += count
         const key = deckCardNameKey(card)
         byName.set(key, (byName.get(key) ?? 0) + count)
-        if (!displayByName.has(key)) displayByName.set(key, card.name)
+        if (!displayByName.has(key)) displayByName.set(key, card.deckName ?? card.name)
         const limit = deckCopyLimit(card)
         nameLimit.set(key, Math.min(nameLimit.get(key) ?? Infinity, limit))
     }

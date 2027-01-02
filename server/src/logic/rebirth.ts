@@ -18,6 +18,7 @@ import {
     rokutenSymbolColorCount,
 } from "../../../shared/rules"
 import { matchesPick } from "./actions/revealAction"
+import { notifyOwnTrashCardPlaced } from "./fieldEventTriggers"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel } from "./voidCoreGainToDraw"
 import { effectStoppedFor } from "../../../shared/rules/effectStop"
@@ -877,6 +878,8 @@ export function collectOpponentUsedMagicOrAccelRebirths(
 // 12（トラッシュにカードが増えた）：trashGained
 export function notifyTrashGained(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
     if (cardIds.length === 0 || state.winner) return
+    notifyOwnTrashCardPlaced(state, pid, cardIds)
+    if (state.winner) return
     const matched = matchFieldRebirths(state, pid, (self, when) => {
         if (when.on !== "trashGained") return false
         return cardIds.some((cardId) => matchesPick(cardId, when.pick, undefined, self.cardId, state, pid, self, "trash"))

@@ -195,6 +195,7 @@ function applyTimedCopies(state: GameState, levelCostSeen: Set<string>): void {
                 if (c.type === "color" && c.color !== undefined && !inst.timedColors.includes(c.color)) inst.timedColors.push(c.color)
                 // bpAs は「すべて」の記録からも写す（下の1体指定だけのループに置かない）
                 if (c.type === "bpAs") inst.battleBpAs = { levels: [...c.levels], amount: c.amount }
+                if (c.type === "symbolAdd" && c.activeWhile !== undefined && !checkAuraCondition(state, r.ownerPid, c.activeWhile, inst)) continue
                 if (c.type === "symbolAdd" && c.color && c.liveCounter === undefined) {
                     const count = c.count ?? 1
                     ;(inst.timedSymbolsAdded ??= []).push(...new Array<SymbolMark | { anyOf: Color[] }>(count).fill(c.color))

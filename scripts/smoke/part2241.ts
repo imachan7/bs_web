@@ -130,8 +130,8 @@ registerCard(makeChangeCard(D_CHANGE_MAEI, "魔影のみチェンジ", ["魔影"
 
 console.log("=== 前提: カードの機械確認 ===")
 {
-    assert(getCard(KABUTO).name === "仮面ライダーカブト ハイパーフォーム ［2］" && getCard(KABUTO).cost === 8, "CB10-011 確認")
-    assert(getCard(GHOST).name === "仮面ライダーゴースト オレ魂 ［2］" && getCard(GHOST).cost === 3, "CB10-016 確認")
+    assert(getCard(KABUTO).deckName === "仮面ライダーカブト ハイパーフォーム ［2］" && getCard(KABUTO).cost === 8, "CB10-011 確認")
+    assert(getCard(GHOST).deckName === "仮面ライダーゴースト オレ魂 ［2］" && getCard(GHOST).cost === 3, "CB10-016 確認")
     assert(getCard(SPECTER).name === "仮面ライダースペクター" && getCard(SPECTER).cost === 4, "CB10-019 確認")
     assert(getCard(PURPLE_VANILLA).colors.includes("purple"), "紫バニラ確認")
 }
