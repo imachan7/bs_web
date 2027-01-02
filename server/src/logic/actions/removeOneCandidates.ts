@@ -1,6 +1,7 @@
 // removeOneOfAnyType の候補収集と耐性判定（ハンドラ本体 battleFlow.ts と
 // 同時指定 simultaneousPickFirst.ts が同じ候補を見るための共有部）
 import { battlers, effectiveBp, instColors, instFamilies } from "../../../../shared/rules"
+import { instanceSymbolCount } from "../../../../shared/rules/symbols"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
 import { nonGrandwalkerCombinedBraves } from "../../../../shared/rules/sagaBrave"
 import { isTrashWaiting } from "../../../../shared/rules/waiting"
@@ -74,6 +75,10 @@ export function collectRemoveOneCandidates(
         candidates = candidates.filter(
             (c) => !nexusIds.has(c.instanceId) && effectiveBp(state, opp, c) <= selfBp,
         )
+    }
+    // symbolCount（CB16-009-e2）：現在のシンボル数がちょうど一致するもののみ
+    if (action.symbolCount !== undefined) {
+        candidates = candidates.filter((c) => instanceSymbolCount(c) === action.symbolCount)
     }
     // 【装甲】・「相手の効果を受けない」などで届かないものは候補にしない（2026-11-11 監査で発見。候補列挙では支払いを伴う耐性を聞かない）。
     // 合体中のブレイヴへの効果はホストの耐性を見る（CONFIRMED_RULES 233行目。左右合体中の異魔神は片方のホストでも耐性を持てば防ぐ）

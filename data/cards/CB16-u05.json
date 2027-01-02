@@ -1,0 +1,1586 @@
+[
+  {
+    "cardId": "CB16-054",
+    "name": "昭弘・アルトランド",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "パイロット",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS/支援機＆鉄華団\n【合体中】『このスピリットのアタック/ブロック時』\nコア2個以下の相手のスピリット1体を破壊し、このスピリットをBP+3000する。\nさらに、このブレイヴ以外の系統：「パイロット」を持つ自分の紫1色のブレイヴがあるとき、相手の創界神ネクサスのコア3個をボイドに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS/支援機＆鉄華団",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-054-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCores": 2
+              }
+            },
+            {
+              "type": "timedEffect",
+              "whileEntry": true,
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownBraves": {
+                    "family": "パイロット",
+                    "onlyColor": "purple"
+                  }
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "opponent"
+                },
+                "count": 3,
+                "share": "spread",
+                "to": "void"
+              }
+            }
+          ]
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-054-e1b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCores": 2
+              }
+            },
+            {
+              "type": "timedEffect",
+              "whileEntry": true,
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "bp",
+                  "amount": 3000
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownBraves": {
+                    "family": "パイロット",
+                    "onlyColor": "purple"
+                  }
+                },
+                "atLeast": 2
+              },
+              "then": {
+                "type": "takeGrandwalkerCores",
+                "pick": {
+                  "side": "opponent"
+                },
+                "count": 3,
+                "share": "spread",
+                "to": "void"
+              }
+            }
+          ]
+        },
+        "whileCombined": true,
+        "eventTarget": "ignore"
+      }
+    ],
+    "braveCondition": [
+      {
+        "familyAll": [
+          "MS",
+          "鉄華団"
+        ]
+      },
+      {
+        "familyAll": [
+          "支援機",
+          "鉄華団"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-055",
+    "name": "アミダ・アルカ",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "パイロット",
+      "テイワズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n相手のスピリットのコア1個をリザーブに置く。\nさらに、自分のカード名：「名瀬・タービン」があるとき、自分はデッキから1枚ドローする。\n合体条件：MS＆コスト3以上\n【合体中】『自分のターン』\n系統：「テイワズ」を持つ自分のスピリットすべては、相手によって破壊されたとき、手札に戻せる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS＆コスト3以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-055-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "target": "spread",
+              "count": 1,
+              "to": "reserve"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": {
+                  "ownFieldName": "名瀬・タービン"
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "draw",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-055-e2",
+        "kind": "reviveOnDestroy",
+        "levels": null,
+        "scope": "ownAll",
+        "perDestroyed": true,
+        "whileCombined": true,
+        "filter": {
+          "family": "テイワズ"
+        },
+        "when": {
+          "byOpponent": true
+        },
+        "phaseTurn": {
+          "turn": "own"
+        },
+        "revived": {
+          "toHand": true
+        },
+        "optional": true
+      }
+    ],
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 3
+    }
+  },
+  {
+    "cardId": "CB16-056",
+    "name": "三日月・オーガス",
+    "type": "brave",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "パイロット",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS/支援機＆鉄華団\n【合体中】『このスピリットのアタック時』\nこのターンの間、相手のスピリット/ネクサス1つのLvコストを+1する。\nこの効果発揮後、カード名に「バルバトス」を含むスピリットとの合体中、系統：「鉄華団」を持つ自分のスピリット1体につき、相手のリザーブのコア1個をトラッシュに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "MS/支援機＆鉄華団",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-056-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "designate",
+              "side": "opponent",
+              "count": 1,
+              "nexus": "also"
+            },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "target": "lastTargets",
+              "content": [
+                {
+                  "type": "levelCostUp",
+                  "amount": 1
+                }
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "self": {
+                  "nameContains": "バルバトス"
+                }
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "opponent",
+                "from": [
+                  "reserve"
+                ],
+                "target": "spread",
+                "to": "trash",
+                "count": 1,
+                "countCounter": {
+                  "ownSpirits": {
+                    "family": "鉄華団"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "whileCombined": true
+      }
+    ],
+    "braveCondition": [
+      {
+        "familyAll": [
+          "MS",
+          "鉄華団"
+        ]
+      },
+      {
+        "familyAll": [
+          "支援機",
+          "鉄華団"
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-057",
+    "name": "ディアッカ・エルスマン",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\n自分の手元/トラッシュにある、コスト5以下のスピリットカードの「バスター」/「ディアッカ機」1枚を、コストを支払わずに召喚できる。\n合体条件：MS/MA＆コスト3以上\n【合体中】\nフラッシュ『相手のアタックステップ』\nターンに1回、このスピリットは回復できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト3以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-057-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "tegamoto",
+          "alsoFrom": "trash",
+          "dest": "summon",
+          "count": 1,
+          "pay": "free",
+          "pick": {
+            "cardType": "spirit",
+            "cost": {
+              "max": 5
+            },
+            "nameIncludes": [
+              "バスター",
+              "ディアッカ機"
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB16-057-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": null,
+        "whileCombined": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "opponent"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 3
+      },
+      {
+        "family": "MA",
+        "minCost": 3
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-058",
+    "name": "ルナマリア・ホーク",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "white",
+      "white"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n自分の白の効果でデッキからオープンされたこのカードは、コストを支払わずに召喚できる。\nそうしたとき、ボイドからコア1個を自分の創界神ネクサスに置く。\n合体条件：ザフト\n【合体中】『このスピリットのアタック/ブロック時』\nこのスピリットのLvを1つ上のものとして扱う。\nさらに、ターンに1回、カード名に「シン・アスカ」を含む自分のブレイヴがあるとき、このスピリットは回復する。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "ザフト",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-058-e1",
+        "kind": "openedBy",
+        "levels": null,
+        "by": "sourceDeckOpen",
+        "source": {
+          "side": "own",
+          "color": "white"
+        },
+        "timing": "immediate",
+        "dest": "summon",
+        "optional": true,
+        "pay": "free",
+        "exhausted": false,
+        "uniquePerOpen": false,
+        "thenIfAdded": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "spread"
+        }
+      },
+      {
+        "id": "CB16-058-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "whileEntry": true,
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "level",
+                  "up": 1
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "CB16-058-refresh",
+              "cond": {
+                "count": {
+                  "ownBraves": {
+                    "nameContains": "シン・アスカ"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-058-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "timedEffect",
+              "whileEntry": true,
+              "duration": "battle",
+              "target": "self",
+              "content": [
+                {
+                  "type": "level",
+                  "up": 1
+                }
+              ]
+            },
+            {
+              "type": "if",
+              "oncePerTurn": "CB16-058-refresh",
+              "cond": {
+                "count": {
+                  "ownBraves": {
+                    "nameContains": "シン・アスカ"
+                  }
+                },
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        },
+        "whileCombined": true,
+        "eventTarget": "ignore"
+      }
+    ],
+    "braveCondition": {
+      "family": "ザフト"
+    }
+  },
+  {
+    "cardId": "CB16-059",
+    "name": "シン・アスカ",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "パイロット",
+      "FAITH"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：ザフト＆コスト4以上、「コアスプレンダー」\n【合体中】『このスピリットのアタック/破壊時』\n自分のデッキを上から1枚オープンできる。\nそれが系統：「ザフト」/「FAITH」を持つカードのとき、召喚/配置/使用できる。\n残ったカードはデッキの下に戻す。\n【合体中】『このスピリットのアタック/ブロック時』\n系統：「オーブ」を持つ相手のスピリット/ネクサス1つを破壊できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "ザフト＆コスト4以上、「コアスプレンダー」",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-059-e1a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "placeNexus",
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "cast",
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-059-e1b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": null,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "summon",
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "placeNexus",
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": 1,
+              "dest": "cast",
+              "pay": "cost",
+              "optional": true,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "count": "all",
+              "dest": "deckBottom"
+            }
+          ]
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-059-e2a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "alsoNexus": true,
+          "filter": {
+            "family": "オーブ"
+          }
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-059-e2b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": null,
+        "optional": true,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "alsoNexus": true,
+          "filter": {
+            "family": "オーブ"
+          }
+        },
+        "whileCombined": true,
+        "eventTarget": "ignore"
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "ザフト",
+        "minCost": 4
+      },
+      {
+        "cardName": "コアスプレンダー"
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-060",
+    "name": "レイ・ザ・バレル",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 4,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "パイロット",
+      "FAITH"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：ザフト＆コスト4以上\n【合体中】\n自分の手札/手元は相手の効果を受けない。\n【合体中】『このスピリットのアタック/ブロック時』\nボイドからコア1個を自分のカード名：「ギルバート・デュランダル」に置き、相手の創界神ネクサス1つのコア2個をボイドに置く。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "ザフト＆コスト4以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-060-e1",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "handImmuneForPid",
+          "includeNexus": true
+        }
+      },
+      {
+        "id": "CB16-060-e2",
+        "kind": "globalConstraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "all",
+          "uncountableByOpponent": false
+        }
+      },
+      {
+        "id": "CB16-060-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "ギルバート・デュランダル"
+              },
+              "from": "void",
+              "count": 1,
+              "share": "one"
+            },
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 2,
+              "share": "one",
+              "to": "void"
+            }
+          ]
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-060-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "placeGrandwalkerCores",
+              "pick": {
+                "side": "own",
+                "name": "ギルバート・デュランダル"
+              },
+              "from": "void",
+              "count": 1,
+              "share": "one"
+            },
+            {
+              "type": "takeGrandwalkerCores",
+              "pick": {
+                "side": "opponent"
+              },
+              "count": 2,
+              "share": "one",
+              "to": "void"
+            }
+          ]
+        },
+        "whileCombined": true,
+        "eventTarget": "ignore"
+      }
+    ],
+    "braveCondition": {
+      "family": "ザフト",
+      "minCost": 4
+    }
+  },
+  {
+    "cardId": "CB16-061",
+    "name": "アスラン・ザラ［C.E.73］",
+    "type": "brave",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "パイロット",
+      "FAITH"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n手札にあるこのカードは、カード名に「イージス」/「ジャスティス」/「セイバー」を含む自分のスピリットを召喚/《煌臨》/転醒したとき、1コスト支払って召喚できる。\n合体条件：MS/MA＆コスト4以上\n【合体中】\n系統：「ザフト」/「オーブ」を持つ自分のスピリットが《零転醒》を発揮するとき、自分のカウントを0として扱う。\nさらに、相手のスピリットがアタックしたとき、このスピリットは回復できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 6000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト4以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-061-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritSummonedOrKourinOrFlipped",
+        "pay": {
+          "fixed": 1
+        },
+        "subjectFilter": {
+          "nameContains": [
+            "イージス",
+            "ジャスティス",
+            "セイバー"
+          ]
+        },
+        "zones": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB16-061-e2",
+        "kind": "treatCountAsZeroForRebirth",
+        "levels": null,
+        "whileCombined": true,
+        "filter": {
+          "family": [
+            "ザフト",
+            "オーブ"
+          ]
+        },
+        "zeroRebirthOnly": true
+      },
+      {
+        "id": "CB16-061-e3",
+        "kind": "fieldEvent",
+        "levels": null,
+        "event": "anySpiritAttacked",
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        },
+        "subjectSide": "opponent",
+        "selfMode": "source",
+        "ignoreEventTarget": true
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 4
+      },
+      {
+        "family": "MA",
+        "minCost": 4
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-062",
+    "name": "GNビームサーベル",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "武装"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカード/ブレイヴは、系統：「MS」を持つ自分のスピリットの合体可能なブレイヴ数に数えない。\n合体条件：青＆MS/MA\n【合体中】『このスピリットのアタック時』\nカード名に「ガンダム」を含むスピリットとの合体中、コスト7以下の相手のスピリット1体を破壊する。\n【合体中】『このスピリットのアタック時』\nカード名に「ガンダム」を含まないスピリットとの合体中、このスピリットに青シンボル1つを追加する。\nこの効果は重複しない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 3000
+      }
+    ],
+    "braveConditionText": "青＆MS/MA",
+    "braveKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-062-e1",
+        "kind": "braveExtraCombine",
+        "hostFamily": "MS"
+      },
+      {
+        "id": "CB16-062-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "nameContains": "ガンダム"
+            }
+          },
+          "then": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "cost": {
+                "max": 7
+              }
+            }
+          }
+        },
+        "whileCombined": true
+      },
+      {
+        "id": "CB16-062-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": false,
+        "action": {
+          "type": "if",
+          "cond": {
+            "self": {
+              "nameNotContains": "ガンダム"
+            }
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "target": "self",
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "blue",
+                "count": 1
+              }
+            ]
+          }
+        },
+        "whileCombined": true,
+        "uniqueByName": true
+      }
+    ],
+    "braveCondition": [
+      {
+        "color": "blue",
+        "family": "MS"
+      },
+      {
+        "color": "blue",
+        "family": "MA"
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-063",
+    "name": "セルゲイ・スミルノフ",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの召喚時』\nボイドからコア2個をカード名に「ソーマ・ピーリス」/「ティエレン」を含む自分のスピリットに置ける。\nこの効果はターンに1回しか使えない。\n合体条件：MS＆コスト2以上\n【合体中】『お互いのアタックステップ』\n系統：「MS」を持つ自分の青のスピリットすべてをBP+3000する。\nさらに、系統：「国連軍」を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 2000
+      }
+    ],
+    "braveConditionText": "MS＆コスト2以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-063-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "placeCores",
+          "from": "void",
+          "to": "spirit",
+          "target": "one",
+          "count": 2,
+          "filter": {
+            "nameContains": [
+              "ソーマ・ピーリス",
+              "ティエレン"
+            ]
+          },
+          "spread": true
+        },
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB16-063-e2",
+        "kind": "aura",
+        "levels": null,
+        "whileCombined": true,
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": {
+            "color": "blue",
+            "family": "MS"
+          },
+          "amount": 3000,
+          "phaseTurn": {
+            "phase": "attack",
+            "turn": "both"
+          }
+        }
+      },
+      {
+        "id": "CB16-063-e3",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "target": "ownSpiritsByFamily",
+        "familyFilter": "国連軍",
+        "treatAs": "max",
+        "phase": "attack"
+      }
+    ],
+    "braveCondition": {
+      "family": "MS",
+      "minCost": 2
+    }
+  },
+  {
+    "cardId": "CB16-064",
+    "name": "ソーマ・ピーリス",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS/MA＆コスト4以上\n【合体中】\nフラッシュ『お互いのアタックステップ』\nターンに1回、自分のカード名：「セルゲイ・スミルノフ」/「アレルヤ・ハプティズム」があるとき、このスピリットは回復できる。\n【合体中】『このスピリットのアタック時』\n相手の合体スピリットすべてはブロックできない。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 4000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト4以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-064-e1",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": null,
+        "whileCombined": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "oncePerTurn": true,
+        "condition": {
+          "anyOf": [
+            {
+              "count": {
+                "ownFieldName": "セルゲイ・スミルノフ"
+              },
+              "atLeast": 1
+            },
+            {
+              "count": {
+                "ownFieldName": "アレルヤ・ハプティズム"
+              },
+              "atLeast": 1
+            }
+          ]
+        },
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      },
+      {
+        "id": "CB16-064-e2",
+        "kind": "constraint",
+        "levels": null,
+        "whileCombined": true,
+        "constraint": {
+          "type": "unblockableBy",
+          "filter": {
+            "combined": true
+          }
+        }
+      }
+    ],
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 4
+      },
+      {
+        "family": "MA",
+        "minCost": 4
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-065",
+    "name": "グラハム・エーカー",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "このブレイヴはスピリット状態のとき、アタック/ブロックできない。\n合体条件：MS/MA＆コスト2以上\n【合体中】《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のエンドステップか、このブレイヴ/合体スピリットが相手によってフィールドを離れるとき、1コスト支払うことで、このブレイヴを裏返す。\nこのとき、この転醒後ブレイヴは、スピリット状態にする。\n【合体中】『このスピリットのアタック時』\nターンに1回、カード名に「フラッグ」を含む自分のスピリット1体を回復できる。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト2以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-065-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": null,
+        "optional": true,
+        "action": {
+          "type": "refresh",
+          "count": 1,
+          "filter": {
+            "nameContains": "フラッグ"
+          }
+        },
+        "whileCombined": true,
+        "oncePerTurn": true
+      }
+    ],
+    "face": "front",
+    "backFace": "CB16-065_B",
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 2
+      },
+      {
+        "family": "MA",
+        "minCost": 2
+      }
+    ],
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          1
+        ],
+        "countMax": 0,
+        "whileCombined": true,
+        "forceSpiritState": true,
+        "when": [
+          {
+            "on": "opponentEndStep"
+          },
+          {
+            "on": "selfOrHostLeavesField",
+            "by": "opponent"
+          }
+        ],
+        "pay": {
+          "type": "cost",
+          "cost": 1
+        },
+        "cores": {
+          "type": "none"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-065_B",
+    "name": "ミスター・ブシドー",
+    "type": "brave",
+    "colors": [
+      "blue"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "パイロット"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 1000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nこのブレイヴはスピリット状態のとき、アタック/ブロックできない。\nLv1『このブレイヴの転醒時』\n自分の手札にある【トップガン】/【武士道】を持つカード1枚を、コストを支払わずに召喚できる。\nこの効果発揮後、このブレイヴは、そのスピリットに合体できる。\n合体条件：MS/MA＆コスト4以上\n【合体中】『お互いのアタックステップ』\nこのスピリットと、【トップガン】/【武士道】を持つ自分のスピリットすべてを、そのスピリットが持つ最高Lvとして扱う。",
+    "braveLevels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 5000
+      }
+    ],
+    "braveConditionText": "MS/MA＆コスト4以上",
+    "braveKind": "pilot",
+    "effects": [
+      {
+        "id": "CB16-065_B-e2",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "dest": "summon",
+              "count": 1,
+              "pay": "free",
+              "optional": true,
+              "pick": {
+                "anyOf": [
+                  {
+                    "keyword": "topGun"
+                  },
+                  {
+                    "keyword": "bushido"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "combineOwnBrave",
+              "hostTarget": "lastSummoned",
+              "braveSelf": true,
+              "upTo": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-065_B-e3a",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "target": "self",
+        "treatAs": "max",
+        "phase": "attack"
+      },
+      {
+        "id": "CB16-065_B-e3b",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "target": "ownSpiritsByKeyword",
+        "keywordFilter": "topGun",
+        "treatAs": "max",
+        "phase": "attack"
+      },
+      {
+        "id": "CB16-065_B-e3c",
+        "kind": "levelAs",
+        "levels": null,
+        "whileCombined": true,
+        "target": "ownSpiritsByKeyword",
+        "keywordFilter": "bushido",
+        "treatAs": "max",
+        "phase": "attack"
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB16-065",
+    "countOnFlip": 0,
+    "braveCondition": [
+      {
+        "family": "MS",
+        "minCost": 4
+      },
+      {
+        "family": "MA",
+        "minCost": 4
+      }
+    ]
+  }
+]

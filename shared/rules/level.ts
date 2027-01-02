@@ -1375,6 +1375,7 @@ function matchesBraveConditionDef(
     ignoreExtraMinCost = false,
 ): boolean {
     if (host.bunshinOf !== undefined) return false // 分身スピリットは合体できない（Q785）
+    if (host.faceDownCardId !== undefined && host.faceDownCantCombine === true) return false // C16A-16（CB16-036・Q14622・Q14623）：裏向きスピリットの間は合体できない
     // B13：アルティメットには、合体条件に kind:"ultimate" を持つブレイヴだけが合体できる（ignoreBraveCondition・extraCombine でも通さない）
     const hostIsUltimate = board.players[hostOwnerPid].field.ultimates.includes(host)
     if (hostIsUltimate && !braveKindTerms(cond).some((t) => braveTermKinds(t).includes("ultimate"))) return false

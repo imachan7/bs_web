@@ -1,6 +1,6 @@
 // if アクションの条件。effectAction.ts から移した。
 
-import type { BurstDestroyedCond, CardType, Color, EffectCounter, GrandwalkerPick, SymbolMark, TargetFilter } from "../type"
+import type { BurstDestroyedCond, CardType, Color, EffectCounter, GrandwalkerPick, Keyword, SymbolMark, TargetFilter } from "../type"
 import type { CardPick } from "./cardPick"
 import type { SummonedFrom } from "./cardInstance"
 import type { SoulCoreZoneCond } from "./soulCoreCond"
@@ -53,6 +53,7 @@ export type IfCond =
     | { ownCardsOnlyColor: { zones: ("field" | "tegamoto" | "trash")[]; color: Color; atLeast: number }; keyword?: "yamiOugiJigoku" | "yamiOugiTengoku" } // 【闇奥義・地獄/天獄】の枝条件（BS47-X05-2）。keyword は効果エントリの keyword で、BS44-053 の条件無視が効く範囲をこの枝だけに限る
     | { ownAllHaveTeam: string }
     | { ownAllHaveFamily: string } // スピリット/ネクサスすべて（アルティメットは見ない）
+    | { ownAllHaveKeyword: Keyword[] } // 自分のスピリットすべてが指定キーワードのいずれかを持つ（0体は不成立。CB16-X06-e2）
     | { ownAllBattlersHaveFamily: string } // スピリット/アルティメットすべて（ネクサスは見ない）
     | { ownFieldSymbolsOnly: SymbolMark[] } // 自分のフィールドに指定マークのシンボルしかない（0個は不成立。BS46-058-2）
     | { ownTeamAtLeast: { team: string; count: number; restedOnly?: true } }
@@ -73,6 +74,7 @@ export type IfCond =
     | { selfSummonedFrom: SummonedFrom }
     | { lastBuffed: TargetFilter }
     | { lastTargetMatches: TargetFilter }
+    | { lastLeftBpAtLeast: number } // CB16-077-e2：直前にバウンス等で場から離れた個体のうち、離れる直前の実際のBPが指定値以上のものがある
     | { lastTargetGrandwalker: GrandwalkerPick }
     | { ownCreationStone: { color: Color | "any" } } // F54A-6：条件に合う自分の創界石ネクサスがある（color は必須で既定色を作らない）
     | { ownMagicUsedThisTurn: CardPick }
@@ -86,6 +88,7 @@ export type IfCond =
     | { ownSpiritDestroyedThisTurn: true }
     | { ownSpiritDestroyedByBattleThisTurn: true }
     | { ownAllNexusesHaveFamily: string }
+    | { ownNexusHasFamily: string } // C16A-11（CB16-022(B)-2）：系統を持つ自分のネクサス（創界神ネクサス含む Q14582）があるとき
     | { selfBlocked: true }
     | { ownTurn: true }
     | { opponentTurn: true }

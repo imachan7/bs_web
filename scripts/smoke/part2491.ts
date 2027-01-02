@@ -79,7 +79,9 @@ console.log("=== CB15-CP04：【神技：3】と【神域】（C15B-16） ===")
     const asMagic = effectiveCost(c, "p1", getCard(WIZ5), false, [], false, true, false, undefined, undefined, true)
     assert(asMagic === 2, `Q23874：マジックとしての使用も2コスト（実際 ${asMagic}）`)
     assert(effectiveCost(c, "p1", getCard(WIZ5), false, [], false, true, false, "tegamoto") === 2, "手元からも2コスト")
-    assert(effectiveCost(c, "p1", getCard(WIZ5), false, [], false, false, false, "trash") === 5, "トラッシュからはトラッシュのシンボルで軽減しない")
+    // 「軽減シンボルは黄としても扱う」は置き場を限らないので、場の黄シンボル1つ（このネクサス）では軽減する。トラッシュの黄2つも数えると2になる
+    const fromTrash = effectiveCost(c, "p1", getCard(WIZ5), false, [], false, false, false, "trash")
+    assert(fromTrash === 4, `トラッシュからはトラッシュのシンボルで軽減しない（場の黄1つだけで4コスト。実際 ${fromTrash}）`)
     const other = getCard("BS14-046")
     const before = effectiveCost(c, "p1", other)
     gw.cores = 1

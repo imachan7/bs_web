@@ -1,7 +1,7 @@
 // 自分の召喚・《煌臨》に反応してトラッシュから召喚する／手札に戻る効果
 import { takeFromTrash } from "./zones/trash"
 import { instKind, cardHasTeam, cardNameContains, cardNameIs, instColors, instMatchesCostFilter, instTeams, matchesFamilyFilter, trashCardEffectsDisabled } from "../../../shared/rules"
-import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
+import { isOnceNameUsed, markOnceNameUsed, onceNameKey } from "./oncePerTurn"
 import { noteCoverage } from "../../../shared/coverage"
 import { summonVoidToll } from "../../../shared/rules/summonToll"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -145,7 +145,10 @@ function trashReturnOnNameSummonedMatches(
     if (e.nameIs === undefined && e.nameIncludes === undefined && e.family === undefined) return e.cost !== undefined || e.team !== undefined
     return (
         (e.nameIs !== undefined && cardNameIs(summoned, e.nameIs)) ||
-        (e.nameIncludes !== undefined && cardNameContains(summoned, e.nameIncludes)) ||
+        (e.nameIncludes !== undefined &&
+            (Array.isArray(e.nameIncludes)
+                ? e.nameIncludes.some((s) => cardNameContains(summoned, s))
+                : cardNameContains(summoned, e.nameIncludes))) ||
         (e.family !== undefined && matchesFamilyFilter(state, pid, summoned, e.family))
     )
 }
@@ -193,6 +196,7 @@ export function returnTrashOnNameSummoned(
 ): void {
     const player = state.players[pid]
     const optionalEntries: { cardId: string; onceEffectId?: string }[] = []
+    const seenUnique = new Set<string>()
     for (let i = player.trashCards.length - 1; i >= 0; i--) {
         const cardId = player.trashCards[i]
         if (cardId === undefined || trashCardEffectsDisabled(state, cardId, pid)) continue
@@ -204,6 +208,11 @@ export function returnTrashOnNameSummoned(
                 trashReturnOnNameSummonedMatches(state, pid, e, summoned, paidCost, event),
         )
         if (!hit) continue
+        if (hit.uniqueByName === true) {
+            const nameKey = onceNameKey(cardId, hit.id)
+            if (seenUnique.has(nameKey)) continue
+            seenUnique.add(nameKey)
+        }
         if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnNameSummoned")
         if (hit.optional) {

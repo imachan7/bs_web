@@ -681,6 +681,11 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                         const high = Math.max(...c.map((x) => x.cores))
                         return c.filter((x) => x.cores === high)
                     }
+                    // lowestCores（C16A-11・CB16-022(B)-2・Q14581）：効果を受ける候補の中でコアが最も少ない同点だけが候補
+                    if (action.lowestCores) {
+                        const low = Math.min(...c.map((x) => x.cores))
+                        return c.filter((x) => x.cores === low)
+                    }
                     // highestCost（BS26-X05）：いまのコスト（合体・増減込み）が最も高い同点だけが候補
                     if (action.highestCost) {
                         const high = Math.max(...c.map((x) => instBaseCost(x)))
@@ -712,7 +717,7 @@ const destroyHandler = (ctx: ActionCtx, action: Counted<DestroyAction>): void =>
                     ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, owner, sp) > effectiveBp(state, owner, b) ? sp : b), null)
                     : action.anySide
                       ? pickAnySideByBp(state, owner, opp, limitBp, fresh, srcColors, srcType, "other", true, armorIgnore)?.inst ?? null
-                      : action.highestCost || action.highestCores
+                      : action.highestCost || action.highestCores || action.lowestCores
                         ? pool.filter((sp) => !picked.has(sp.instanceId)).reduce<CardInstance | null>((b, sp) => (b === null || effectiveBp(state, opp, sp) > effectiveBp(state, opp, b) ? sp : b), null)
                       : action.lowestCost
                         ? pickEnemyLowestCost(state, opp, owner, fresh, srcColors, srcType)
@@ -1801,7 +1806,7 @@ const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ct
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {
-    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action, ctx.targetInstanceId)
+    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action, ctx.targetInstanceId, ctx.chosenCardIndex)
 }
 
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。

@@ -29,6 +29,7 @@ export interface GameState {
     endAttackStepAfterBattle: boolean // 今のバトルが終了したときアタックステップを強制終了するか（サイレントウォール用）
     consecutiveAttackPending?: { pid: PlayerId; instanceId: string } // バトル終了後に続けてアタックする予約。settleAfterResolution が forceEndTurnIfFlagged の直後に読む（Q20593・Q20596）
     extraStepAfterAttackUsed?: true // BS15-X04 Lv2 をこのターンに使った（ターン終了でリセット）
+    extraStepsDoneAfterAttack?: string[] // C16B-15（CB16-073・Q23889）：このアタックステップ終了後にすでに追加で行ったステップ名（同じステップは2回行えない）
     extraDrawStepDoneThisTurn?: true // F47-8（BS47-038）：このターンに追加ドローステップを行った（1回限り・再発しない。ターン終了でリセット）
     attackStepSeq?: number // F47-14（BS47-081）：アタックステップ開始ごとにインクリメントする通し番号（追加アタックステップを区別）
     extraMainStep?: true // BS15-X04 Lv2 で行っている追加のメインステップ中。アタックステップへは進めず、ターン終了でエンドステップへ（ターン終了でリセット）
@@ -288,6 +289,7 @@ export interface GameState {
     lastFunsai?: { total: number; spirits: number; nexuses: number; magics: number; costAtLeast4: number; bursts?: number } // 直前の【粉砕】で破棄した内容（resolveFunsaiが記録）。アタック宣言のたびにクリアする（doAttack冒頭）。EffectCounter "lastFunsaiTotal"/"lastFunsaiSpirits"とtriggered.condition {lastFunsaiHasNexus}が参照する（BS03巨人王ランドルフ／BS04二刀流のアムブローズ／BS04伝説巨人ジュード）。costAtLeast4はBS15共通器：破棄したカードのうちコスト4以上の枚数（BS15-053コジロンド・ゴレムLv2-3：「コスト4以上のカードを破棄したとき」）
     lastMoved?: Record<string, string[]> // 枠ごとの直前に動いたカード（logic/record.ts）
     lastLeftCosts?: Record<string, Record<string, number>> // 枠ごと・cardId ごとの、待機状態に入ったときのコスト（logic/record.ts）
+    lastLeftBps?: Record<string, Record<string, number>> // 枠ごと・cardId ごとの、待機状態に入ったときの実際のBP（logic/record.ts）
     lastLeftCombined?: Record<string, boolean> // 枠ごとの、直前の破壊で合体スピリットが含まれていたか（logic/record.ts）
     lastCores?: Record<string, number>
     lastPlacedCores?: Record<string, number> // 枠ごとの、直前の placeCores（複数取り元を扱う placeCoresGather の経路だけ）が実際に置いたコアの数（logic/record.ts。EffectCounter "lastPlacedCores" が読む）

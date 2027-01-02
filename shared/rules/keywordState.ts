@@ -11,6 +11,7 @@ import type {
     CardInstance,
     EffectAction,
     EffectDef,
+    FlashSummonCondition,
     Color,
     FamilyFilter,
     Keyword,
@@ -598,25 +599,8 @@ export function flashSummonExhaustNexusCandidates(
     )
 }
 
-// kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
-export function flashSummonFromHandConditionMet(
-    board: Board,
-    pid: PlayerId,
-    cardId: string,
-    e: Extract<EffectDef, { kind: "flashSummonFromHand" }>,
-    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
-): boolean {
+function flashSummonConditionMatches(board: Board, pid: PlayerId, c: FlashSummonCondition): boolean {
     const me = board.players[pid]
-    if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
-    if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
-    if (e.payment === "returnOwnSpiritToHand" && flashSummonReturnSpiritCandidates(board, pid, e.returnOwnSpiritFilter).length === 0) return false
-    if (e.payment === "freeExhaustOwnNexus" && flashSummonExhaustNexusCandidates(board, pid, e.exhaustOwnNexusFilter).length === 0) return false
-    if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
-        const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
-        if (otherHand < e.requireOtherHandAtLeast) return false
-    }
-    const c = e.condition
-    if (c === undefined) return true
     if (c.ownLifeLostThisTurn && board.lifeLostThisTurn?.[pid] !== true) return false
     const color = c.ownTrashAllColor
     if (color !== undefined && !me.trashCards.every((id) => cardHasColor(card(id), color))) return false
@@ -641,7 +625,32 @@ export function flashSummonFromHandConditionMet(
         const n = countFlashSummonCounter(board, pid, c.count)
         if (n === null || n < c.atLeast) return false
     }
+    if (c.anyOf !== undefined && !c.anyOf.some((sub) => flashSummonConditionMatches(board, pid, sub))) return false
     return true
+}
+
+// kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
+export function flashSummonFromHandConditionMet(
+    board: Board,
+    pid: PlayerId,
+    cardId: string,
+    e: Extract<EffectDef, { kind: "flashSummonFromHand" }>,
+    zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
+): boolean {
+    const me = board.players[pid]
+    if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
+    if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
+    if (e.payment === "returnOwnSpiritToHand" && flashSummonReturnSpiritCandidates(board, pid, e.returnOwnSpiritFilter).length === 0) return false
+    if (e.payment === "freeExhaustOwnNexus" && flashSummonExhaustNexusCandidates(board, pid, e.exhaustOwnNexusFilter).length === 0) return false
+    // 【トップガン】（CB16・Q1409・Q1414）：ブレイヴ以外の自分のスピリットがいないとき（スピリット状態のブレイヴ・ネクサスは数えない）
+    if (e.keyword === "topGun" && e.noOwnNonBraveSpirits === true && me.field.spirits.some((sp) => !isWaiting(sp) && card(sp.cardId).type !== "brave")) return false
+    if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
+        const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
+        if (otherHand < e.requireOtherHandAtLeast) return false
+    }
+    const c = e.condition
+    if (c === undefined) return true
+    return flashSummonConditionMatches(board, pid, c)
 }
 
 // kind:"flashSummonFromHand"（【雷神速】・【神速封印】・BS35-033・BS37-026・BS49-X02 等）：いまフラッシュタイミングで有効なエントリを返す
@@ -659,8 +668,8 @@ export function activeFlashSummonFromHand(
             zone === "tegamotoFaceDown"
                 ? from === "handOrTegamotoFaceDown"
                 : zone === "hand"
-                  ? from === "hand" || from === "handOrTrash" || from === "handOrTegamotoFaceDown"
-                  : from === "tegamoto"
+                  ? from === "hand" || from === "handOrTrash" || from === "handOrTegamoto" || from === "handOrTegamotoFaceDown"
+                  : from === "tegamoto" || from === "handOrTegamoto"
         if (!zoneOk) continue
         if (e.phaseTurn !== undefined) {
             if (board.phase !== e.phaseTurn.phase || !(e.phaseTurn.turn === "both" || (e.phaseTurn.turn === "own") === (pid === board.turnPlayer))) continue

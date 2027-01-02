@@ -55,6 +55,7 @@
         ],
         "action": {
           "type": "ikkidachi",
+          "chooser": "opponent",
           "then": {
             "type": "sequence",
             "actions": [

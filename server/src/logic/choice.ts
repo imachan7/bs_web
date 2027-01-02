@@ -1239,7 +1239,8 @@ function resolveChoiceInner(
             if (state.winner) return null
             return finishChoiceResolution(state, pending.pid)
         }
-        if (option === undefined || !(EXTRA_STEP_OPTIONS as readonly string[]).includes(option)) {
+        const allowed = pending.options && pending.options.length > 0 ? pending.options : (EXTRA_STEP_OPTIONS as readonly string[])
+        if (option === undefined || !allowed.includes(option)) {
             return "行うステップを選んでください"
         }
         state.pendingChoice = null

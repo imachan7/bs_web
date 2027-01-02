@@ -7,6 +7,7 @@ import { coreRemovalAllowed } from "./coreGate"
 import type { CardInstance, DestroyContext, EffectAction, GameState, PaySource, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { BraveLeaveDest } from "../types/gameState"
+import { collectCombinedBraveLeaveRebirths, hasCombinedBraveReturnRebirth } from "./rebirth"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { committedSummonReserve, consumeBraveHostChoice, findInstanceAnywhere, getCard, log, instMinLevelCores, noteMissedBraveHostAsk, opponentOf, pushResumeFrames, resolveInOrder, suspend } from "./GameState"
@@ -14,8 +15,9 @@ import { braveCombineCandidates } from "../../../shared/summon"
 
 // removal.ts・triggers.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
 import { fireTrigger } from "./triggers"
+import { flushBounces } from "./bounce"
 import { fireFieldEventTriggers } from "./fieldEventTriggers"
-import { ownBraveDestroyedByOpponentHandItems } from "./tenseiHandSummon"
+import { ownBraveDestroyedByOpponentHandItems, ownBraveOrNexusDestroyedByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveAction } from "./EffectModules"
 
 import {
@@ -36,8 +38,11 @@ import {
     imajinDualSwapHosts,
     imajinSwapTargetSlot,
     instColors,
+    instFamilies,
+    instHasColor,
     isGrandwalkerHost,
     isImajinBrave,
+    matchesFamilyFilter,
     matchingImajinSlots,
 } from "../../../shared/rules"
 import { isWaiting } from "../../../shared/rules/waiting"
@@ -306,13 +311,23 @@ function combinedBraveIndestructibleFor(state: GameState, ownerPid: PlayerId, ho
 }
 
 // globalConstraint "ownBraveIndestructibleByOpponent"：持ち主側の発生源が、相手の効果による破壊から守っているか
-function braveProtectedFromOpponent(state: GameState, ownerPid: PlayerId, brave: CardInstance, context?: DestroyContext): boolean {
+// isSpiritState:true のときは includeSpiritState:true の効果だけを見る（C16A-3：CB16-004）
+export function ownBraveProtectedFromOpponent(
+    state: GameState,
+    ownerPid: PlayerId,
+    brave: CardInstance,
+    context?: DestroyContext,
+    isSpiritState = false,
+): boolean {
     if (context?.sourcePid === undefined || context.sourcePid === ownerPid) return false
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownBraveIndestructibleByOpponent") continue
-            if (!getCard(brave.cardId).family.includes(effect.constraint.family)) continue
+            const c = effect.constraint
+            if (isSpiritState && c.includeSpiritState !== true) continue
+            if (c.color !== undefined && !instHasColor(brave, c.color)) continue
+            if (c.family !== undefined && !matchesFamilyFilter(state, ownerPid, brave, c.family)) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "globalConstraint")
             return true
@@ -345,7 +360,7 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
         return true
     })
     const passed = uniqueTargets.filter(({ host, brave }) => {
-        if (!combinedBraveIndestructibleFor(state, ownerPid, host) && !braveProtectedFromOpponent(state, ownerPid, brave, context)) return true
+        if (!combinedBraveIndestructibleFor(state, ownerPid, host) && !ownBraveProtectedFromOpponent(state, ownerPid, brave, context)) return true
         log(state, `${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は破壊されない。`)
         return false
     })
@@ -385,9 +400,14 @@ export function collectBraveDestroyItems(state: GameState, ownerPid: PlayerId, b
         const ctx = subject.waiting?.kind === "destroy" ? subject.waiting.context : undefined
         const byOpponentEffect = ctx?.sourcePid !== undefined && ctx.sourcePid !== ownerPid && ctx.battle === undefined && ctx.bpCompare !== true
         const extra = leftByOpponent(ownerPid, ctx)
-            ? ownBraveDestroyedByOpponentHandItems(state, ownerPid, braves, subject.waiting?.kind === "destroy" ? subject.waiting.event : subject.instanceId)
+            ? [
+                  ...ownBraveDestroyedByOpponentHandItems(state, ownerPid, braves, subject.waiting?.kind === "destroy" ? subject.waiting.event : subject.instanceId),
+                  ...ownBraveOrNexusDestroyedByOpponentHandItems(state, ownerPid, braves, subject.waiting?.kind === "destroy" ? subject.waiting.event : subject.instanceId),
+              ]
             : undefined
         fireFieldEventTriggers(state, ownerPid, "ownBraveOnlyDestroyed", { pid: ownerPid, inst: subject }, instColors(subject), undefined, undefined, { byOpponentEffect }, undefined, extra, undefined, undefined, items)
+        // C16B-13（CB16-065(A)）：合体中ブレイヴ自身が相手によって破壊されるときの《零転醒》
+        if (leftByOpponent(ownerPid, ctx)) collectCombinedBraveLeaveRebirths(state, ownerPid, braves, items, `braveDestroy:${subject.instanceId}`)
     }
 }
 
@@ -428,6 +448,22 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [zoneCardId(b)], excludedSources)
         } else {
             const zid = zoneCardId(b)
+            const bCard = getCard(b.cardId)
+            const byOpponentEffect = leftByOpponent(ownerPid, context)
+            ;(state.pendingBurstDestroyQueue ??= []).push({
+                pid: ownerPid,
+                groupKey: event,
+                cardId: b.cardId,
+                name: b.nameReplacedContinuous ?? bCard.name,
+                colors: instColors(b),
+                families: [...bCard.family],
+                hostCost: bCard.cost,
+                braves: [],
+                byOpponentEffect,
+                destroyedBp: 0,
+                setCardId: player.burst,
+                trashCountBefore: player.trashCards.length,
+            })
             putToTrash(state, ownerPid, zid)
         }
     }
@@ -436,7 +472,7 @@ export function resumeBraveDestroy(state: GameState, frame: BraveDestroyFrame): 
 }
 
 // ブレイヴだけが相手によって離れるとき（合体元は残る）の「手元に置きますか？」。フィールドに残すことは選べないので noKeep
-function queueBraveOnlyLeave(state: GameState, pid: PlayerId, brave: CardInstance, dest: BraveLeaveDest): void {
+export function queueBraveOnlyLeave(state: GameState, pid: PlayerId, brave: CardInstance, dest: BraveLeaveDest): void {
     ;(state.pendingBraveKeeps ??= []).push({ pid, brave, wasAttacker: false, wasBlocker: false, noKeep: true, mayTegamoto: true, dest })
 }
 
@@ -460,10 +496,25 @@ function takeCombinedBraveOut(state: GameState, ownerPid: PlayerId, host: CardIn
     return true
 }
 
+
+// C16B-13：合体中ブレイヴ自身が相手によって戻されるとき、《零転醒》候補があれば戻す待機にして
+// バウンスの列（flushBounces）へ渡す。候補が無ければ false（今までの即時移動のまま）
+function holdCombinedBraveReturnForRebirth(state: GameState, ownerPid: PlayerId, brave: CardInstance, dest: "hand" | "deckBottom" | "deckTop", byOpponent: boolean): boolean {
+    if (!byOpponent || brave.waiting !== undefined) return false
+    brave.waiting = { kind: "return", event: brave.instanceId, to: dest, byOpponent: true }
+    if (!hasCombinedBraveReturnRebirth(state, ownerPid, brave)) {
+        delete brave.waiting
+        return false
+    }
+    flushBounces(state)
+    return true
+}
+
 // 合体中のブレイヴ**だけ**を手札へ戻す（destroyCombinedBrave のバウンス版。
 // 「相手のスピリット/ブレイヴ/ネクサス、どれか1つを手札に戻す」の**ブレイヴ**が合体中だったとき。
 // 2026-09-02 ユーザー確認：合体中もスピリット状態も「ブレイヴ」に含む）。ホストは無傷で場に残る
 export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
+    if (holdCombinedBraveReturnForRebirth(state, ownerPid, brave, "hand", byOpponent)) return
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "hand", byOpponent)) return
     addToHand(state, ownerPid, [zoneCardId(brave)], { gate: "checked", beforeNotify: () => { refreshLevelAsOverrides(state); log(state, `${player.name}の${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は手札に戻った。`) } })
@@ -473,6 +524,7 @@ export function returnCombinedBraveToHand(state: GameState, ownerPid: PlayerId, 
 // 「相手のスピリット/ブレイヴ/ネクサス、どれか1つをデッキの下に戻す」の**ブレイヴ**が合体中だったとき。
 // ホストは無傷で場に残る（returnCombinedBraveToHandと同じ方針。SD06-017甲竜封絶破）
 export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
+    if (holdCombinedBraveReturnForRebirth(state, ownerPid, brave, "deckBottom", byOpponent)) return
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "deckBottom", byOpponent)) return
     player.deck.push(zoneCardId(brave))
@@ -484,6 +536,7 @@ export function returnCombinedBraveToDeckBottom(state: GameState, ownerPid: Play
 
 // 合体中のブレイヴ**だけ**をデッキの一番上へ戻す（returnCombinedBraveToDeckBottom のデッキ上版。BS24-039）
 export function returnCombinedBraveToDeckTop(state: GameState, ownerPid: PlayerId, host: CardInstance, brave: CardInstance, byOpponent: boolean): void {
+    if (holdCombinedBraveReturnForRebirth(state, ownerPid, brave, "deckTop", byOpponent)) return
     const player = state.players[ownerPid]
     if (takeCombinedBraveOut(state, ownerPid, host, brave, "deckTop", byOpponent)) return
     player.deck.unshift(zoneCardId(brave))

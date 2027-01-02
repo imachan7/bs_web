@@ -429,7 +429,33 @@ export function coreFloorFor(state: GameState, inst: CardInstance, ownerPid?: Pl
         coreFloorBlockingKeywordFor(state, inst, pierce),
         coreFloorOwnNamedFor(state, inst, ownerPid, actorPid, pierce),
         opponentSpiritCoreFloorByOpponentFor(state, ownerPid, actorPid, pierce),
+        allSpiritCoreFloorFor(state, ownerPid, pierce),
     )
+}
+
+// C16B-1（CB16-041 Lv2）：指定側のスピリットすべてのコアは、効果・コスト支払い・コア移動すべてで floor 個より少なくならない
+function allSpiritCoreFloorFor(state: GameState, ownerPid?: PlayerId, pierce?: Pierce): number {
+    if (ownerPid === undefined) return 0
+    let floor = 0
+    for (const controllerPid of ["p1", "p2"] as PlayerId[]) {
+        for (const source of effectSources(state, controllerPid)) {
+            if (pierces(pierce, null, getCard(source.cardId).type)) continue
+            const level = currentLevel(source).level
+            for (const effect of getCard(source.cardId).effects) {
+                if (effect.kind !== "globalConstraint" || effect.constraint.type !== "allSpiritCoreFloor") continue
+                const s = effect.constraint.side
+                if (s === "own" && ownerPid !== controllerPid) continue
+                if (s === "opponent" && ownerPid === controllerPid) continue
+                if (!entryActive(state, controllerPid, source, effect, level)) continue
+                if (effect.phase !== undefined && state.phase !== effect.phase) continue
+                if (effect.turn === "own" && controllerPid !== state.turnPlayer) continue
+                if (effect.turn === "opponent" && controllerPid === state.turnPlayer) continue
+                noteCoverage(effect, "globalConstraint")
+                floor = Math.max(floor, effect.constraint.floor)
+            }
+        }
+    }
+    return floor
 }
 
 // F55A-18（BS55-028）：発生源の持ち主から見た相手のスピリットのコアは、相手自身による操作で floor 個より少なくならない

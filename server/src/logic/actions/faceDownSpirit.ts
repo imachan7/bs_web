@@ -6,7 +6,8 @@ import type { CardInstance, GameState, PlayerId } from "../../type"
 import { createInstance, log } from "../GameState"
 import { requestChoice } from "../EffectModules"
 import { coreGainAllowed, takeCoreGainAllowance } from "../coreGainCap"
-import { normalTrashOf } from "../../../../shared/rules/coreGate"
+import { normalReserveOf, normalTrashOf, soulCoreInReserve } from "../../../../shared/rules/coreGate"
+import { moveSoulCore } from "../soulCore"
 import { onDeckRemoveTop } from "../zones/deckFaceUp"
 import { takeKourinOrigins } from "../keywords/kourin"
 import { placeCardsExcludedByDestroyedVanished } from "../destroyedExcluded"
@@ -34,6 +35,82 @@ export function commitFaceDownSpiritDestroy(
 const placeDeckFaceDownAsSpiritHandler: ActionHandler<"placeDeckFaceDownAsSpirit"> = (ctx, action) => {
     const { state, owner, self, sourceName, chosenOption, srcType, srcColors } = ctx
     const player = state.players[owner]
+    if (action.coreFrom === "reserve") {
+        // C16A-16（CB16-036・Q14618〜Q14625）：裏向きスピリット非存在確認・リザーブから1個以上任意配置
+        if (action.requireNoFaceDownSpirit === true && player.field.spirits.some((s) => s.faceDownCardId !== undefined || s.bunshinOf !== undefined)) {
+            log(state, `${sourceName}：自分の裏向きのスピリットが既にいるため置けない。`)
+            return
+        }
+        if (player.deck.length < 1 || player.reserve < action.minCores) {
+            log(state, `${sourceName}：裏向きでフィールドに置けるカードまたはリザーブのコアがなかった。`)
+            return
+        }
+        let n: number
+        let includeSoul = action.includeSoulCore === true
+        if (action.chosenCores !== undefined) {
+            n = Math.min(player.reserve, action.chosenCores)
+            if (chosenOption !== undefined) includeSoul = chosenOption.includes("[ソウルコア]を含める")
+        } else if (chosenOption !== undefined) {
+            n = Math.max(0, Math.min(player.reserve, Number(chosenOption) || 0))
+        } else if (state.interactiveTargets) {
+            const opts = ["0", ...Array.from({ length: player.reserve - action.minCores + 1 }, (_, i) => String(i + action.minCores))]
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：裏向きのスピリットに置くリザーブのコアの数を選んでください（0＝置かない）`,
+                [],
+                false,
+                action,
+                self,
+                "option",
+                opts,
+                undefined,
+                true,
+            )
+            return
+        } else {
+            n = action.minCores
+        }
+        if (n < action.minCores) {
+            log(state, `${sourceName}：${player.name}は裏向きでフィールドに置かなかった。`)
+            return
+        }
+        if (
+            action.chosenCores === undefined &&
+            action.includeSoulCore === undefined &&
+            state.interactiveTargets &&
+            soulCoreInReserve(player) &&
+            n <= normalReserveOf(player) &&
+            n < player.reserve
+        ) {
+            requestChoice(
+                state,
+                owner,
+                `${sourceName}：リザーブから置くコアに[ソウルコア]を含めますか？`,
+                [],
+                false,
+                { ...action, chosenCores: n },
+                self,
+                "option",
+                ["[ソウルコア]は残す", "[ソウルコア]を含める"],
+            )
+            return
+        }
+        const takeSoul = (includeSoul || n > normalReserveOf(player)) && soulCoreInReserve(player)
+        const normal = n - (takeSoul ? 1 : 0)
+        const original = player.deck.shift()!
+        onDeckRemoveTop(player, 1)
+        player.reserve -= normal
+        const inst = createInstance(action.profileCardId, state.turn, normal)
+        inst.faceDownCardId = original
+        if (action.cantCombine) inst.faceDownCantCombine = true
+        if (action.returnToHandAtEachEndStep) inst.faceDownReturnAtEachEndStep = true
+        if (action.faceDownReturnRules) inst.faceDownReturnRules = true
+        player.field.spirits.push(inst)
+        if (takeSoul) moveSoulCore(player, { zone: "instance", instanceId: inst.instanceId })
+        log(state, `${sourceName}：${player.name}はデッキの上から1枚を裏向きのスピリットとしてフィールドに置き、リザーブのコア${n}個を置いた。`)
+        return
+    }
     const perCard = action.coresPerCard
     const deckCap = Math.min(action.max, player.deck.length)
     const trashCap = Math.floor(normalTrashOf(player) / perCard)

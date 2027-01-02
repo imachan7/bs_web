@@ -106,6 +106,7 @@
     ],
     "action": {
      "type": "ikkidachi",
+     "chooser": "opponent",
      "then": {
       "type": "timedEffect",
       "duration": "turn",
@@ -246,6 +247,7 @@
     ],
     "action": {
      "type": "ikkidachi",
+     "chooser": "opponent",
      "then": {
       "type": "if",
       "cond": {
@@ -412,6 +414,7 @@
     ],
     "action": {
      "type": "ikkidachi",
+     "chooser": "opponent",
      "then": {
       "type": "timedEffect",
       "duration": "turn",

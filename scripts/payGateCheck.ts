@@ -48,6 +48,7 @@ const GATE_KINDS = new Set([
     "trashReturnOnShoraiSummon", // keywords/shorai.ts が「コア1個をトラッシュに置いて手札に戻すか」を必ず聞く（コアが置けなければ聞かない）
     "handDrawStepBonus", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
     "handStartStepDiscard", // stepTriggers.ts が pay（手札のこのカードの破棄）で解決するので、払うかの確認を必ず通る
+    "handSwapWithField", // 手札からのフラッシュ任意起動（C16A-15【換装】cost.voidOneToTarget も起動者が選ぶ）
     "tegamotoLifeDamageGuard", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS37-049・055・CP03）
     "trashExcludeLifeLossReduce", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（F5253-4・BS52-013）
     "beforeOwnLifeDamagedFromHand", // tegamotoLifeGuard.ts が対話ありで確認を必ず出し、断れる（BS38-073）
@@ -63,7 +64,7 @@ const GATE_KINDS = new Set([
     "summonTrashCoreToFieldGrant", // トラッシュのコアを置いて払うかは手札の使い方（SummonMode）と支払いシート①でプレイヤーが選ぶ（F5253-29・BS53-029）
 ])
 // cost 欄があるときだけ関門になる kind
-const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）
+const GATE_KINDS_WITH_COST = new Set(["reviveOnDestroy", "activated", "handActivated", "drawDouble", "extraStepAfterAttackStep"]) // drawDouble の cost はドローの直前に「このネクサスを疲労させることで倍にするか」を必ず聞く（drawDiscard.ts。BS24-094）。extraStepAfterAttackStep の cost は PhaseManager.ts の extraStepCostPayable で事前確認・選択後に支払う（C16B-15・CB16-073）
 // キーワード（keyword エントリと handKeywordGrant の keyword）
 const GATE_KEYWORDS = new Set(["soku", "soulSoku", "resshinsoku", "tensho", "hyoheki", "kyoshu", "shorai", "tsuigeki", "daitsuigeki", "cBreak"]) // shorai・cBreak は発動確認を必ず出す（候補/カウント不足なら聞かない）。tsuigeki・daitsuigeki はプレイヤーが疲労スピリットでアタック宣言したときだけ重疲労する
 // 支払いを引数で持つ action の欄
@@ -117,6 +118,8 @@ const VERIFIED: Record<string, string> = {
     "BS49-X02": "flashSummonFromHand の requireOtherHandAtLeast: 1 が手札1枚を裏向きで手元に置けるかを召喚前に検証し（Q7853）、召喚を選んだ時点でコストを払って実行する",
     "BS49-019": "burstActivationNegate（excludeOwnTegamotoFaceDown: 2）が破棄できるバーストかつ裏向き手元2枚以上のときだけ任意選択（断れる）を必ず出す（Q7778〜Q7781）",
     "BS48-044": "chooseActionMode が「相手のバースト1つを破棄する／破棄しない」の2択を必ず出し（バーストが無いときはモード1が候補から外れる）、破棄できなかったとき（耐性含む）と破棄しなかったときの両方でブロックされないを解決する（Q7720）",
+    "CB16-001": "「見せることで手札に加える」は peekOwnDeckTop（pick + revealToTake: true）が対話では手札に加える（見せる）／加えない（見せずに上か下へ戻す）の選択を必ず出す（C16A-1・Q14544）",
+    "CB16-009": "「デッキの下に戻すことで、コストを支払わずに召喚する」は freeSummonFromHand（event: ownLifeLost, cost.trashToDeckBottom）が対話では召喚するか＋戻す3枚の選択を必ず出し、トラッシュに3枚無ければ候補に出ない（C16A-5・Q14557）",
 }
 
 function countGates(node: unknown): number {

@@ -34,15 +34,20 @@ export function hasIkkidachiChooserSelf(state: GameState, ownerPid: PlayerId): b
 const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName } = ctx
     if (!self) return
+    // chooser:"self"＝【武士道】（Q1416〜Q1425。【一騎打】としては扱わないため ikkidachiChooserSelf・duringIkkidachi を読まない）
+    // chooser:"opponent"＝【一騎打】（Q969〜Q980）
+    const isBushido = action.chooser === "self"
+    const kwLabel = isBushido ? "武士道" : "一騎打"
+    const bpOpts = isBushido ? undefined : ({ duringIkkidachi: true } as const)
     // 指定できるのは相手のスピリットだけ（アルティメットは指定できない）。
-    // 相手のスピリットの効果を受けないスピリットは指定できない（Q975）ので、耐性判定は
-    // 通常の対象候補と同じ pickEnemyCandidates を通す。疲労状態でも指定できる（Q978 の持ち主側と対）
+    // 相手のスピリットの効果を受けないスピリットは指定できない（Q975・Q1422）ので、耐性判定は
+    // 通常の対象候補と同じ pickEnemyCandidates を通す。疲労状態でも指定できる（Q978・Q1424・Q1425）
     const candidates = pickEnemyCandidates(state, opp, owner, Infinity, () => true, instColors(self), "spirit", "other")
     if (candidates.length === 0) {
-        log(state, `${sourceName}：一騎打で指定できる相手のスピリットがいなかった。`)
+        log(state, `${sourceName}：${kwLabel}で指定できる相手のスピリットがいなかった。`)
         return
     }
-    const selfChooses = hasIkkidachiChooserSelf(state, owner)
+    const selfChooses = isBushido || hasIkkidachiChooserSelf(state, owner)
     let designatedId: string
     if (state.interactiveTargets) {
         const ids = pickTargets(ctx, action, {
@@ -50,8 +55,8 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
             count: 1,
             upTo: false,
             prompt: selfChooses
-                ? `${sourceName}：一騎打でBPを比べる相手のスピリットを指定してください`
-                : `${sourceName}：一騎打でBPを比べる自分のスピリットを指定してください`,
+                ? `${sourceName}：${kwLabel}でBPを比べる相手のスピリットを指定してください`
+                : `${sourceName}：${kwLabel}でBPを比べる自分のスピリットを指定してください`,
             verb: "指定する",
             chooserPid: selfChooses ? owner : opp,
         })
@@ -59,25 +64,25 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
         designatedId = ids[0]!
     } else if (selfChooses) {
         // 非対話（持ち主指定）：一方的に勝てる（BPが自分より低い）相手がいればその中でBP最大、いなければBP最小
-        const myBp = effectiveBp(state, owner, self, { duringIkkidachi: true })
-        const beatable = candidates.filter((s) => effectiveBp(state, opp, s, { duringIkkidachi: true }) < myBp)
+        const myBp = effectiveBp(state, owner, self, bpOpts)
+        const beatable = candidates.filter((s) => effectiveBp(state, opp, s, bpOpts) < myBp)
         const pool = beatable.length > 0 ? beatable : candidates
         designatedId = pool.reduce((a, b) => {
-            const bpA = effectiveBp(state, opp, a, { duringIkkidachi: true })
-            const bpB = effectiveBp(state, opp, b, { duringIkkidachi: true })
+            const bpA = effectiveBp(state, opp, a, bpOpts)
+            const bpB = effectiveBp(state, opp, b, bpOpts)
             return (beatable.length > 0 ? bpB > bpA : bpB < bpA) ? b : a
         }).instanceId
     } else {
         // 非対話：指定する相手にとって最も有利な、一騎打の間のBPが最大のスピリット
         designatedId = candidates.reduce((a, b) =>
-            effectiveBp(state, opp, b, { duringIkkidachi: true }) > effectiveBp(state, opp, a, { duringIkkidachi: true }) ? b : a,
+            effectiveBp(state, opp, b, bpOpts) > effectiveBp(state, opp, a, bpOpts) ? b : a,
         ).instanceId
     }
     const designated = candidates.find((s) => s.instanceId === designatedId)
     if (!designated) return
-    const selfBp = effectiveBp(state, owner, self, { duringIkkidachi: true })
-    const oppBp = effectiveBp(state, opp, designated, { duringIkkidachi: true })
-    log(state, `${sourceName}：一騎打。${getCard(self.cardId).name}（BP${selfBp}）と${getCard(designated.cardId).name}（BP${oppBp}）のBPを比べた。`)
+    const selfBp = effectiveBp(state, owner, self, bpOpts)
+    const oppBp = effectiveBp(state, opp, designated, bpOpts)
+    log(state, `${sourceName}：${kwLabel}。${getCard(self.cardId).name}（BP${selfBp}）と${getCard(designated.cardId).name}（BP${oppBp}）のBPを比べた。`)
     // 同じか低い方が破壊される。BP比べでは破壊されない個体は残り、相手側の判定は通常どおり
     const losers: { pid: PlayerId; inst: typeof self; otherPid: PlayerId; other: typeof self }[] = []
     if (selfBp <= oppBp) losers.push({ pid: owner, inst: self, otherPid: opp, other: designated })
@@ -92,6 +97,7 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
         const context: DestroyContext = {
             ...(effectId !== undefined ? { effectId } : {}),
             bpCompare: true,
+            ...(isBushido ? { byKeyword: "bushido" as const } : {}),
             sourcePid: l.otherPid,
             sourceInstanceId: l.other.instanceId,
             sourceCardId: l.other.cardId,
@@ -115,8 +121,8 @@ const ikkidachiHandler: ActionHandler<"ikkidachi"> = (ctx, action) => {
             requiresPendingDestructionOf: designated.instanceId,
         }
         holdDerived(state, effectId, [{
-            key: `${owner}:${self.cardId}:ikkidachiThen`,
-            label: `${state.players[owner].name}の${getCard(self.cardId).name}（一騎打）`,
+            key: `${owner}:${self.cardId}:${isBushido ? "bushidoThen" : "ikkidachiThen"}`,
+            label: `${state.players[owner].name}の${getCard(self.cardId).name}（${kwLabel}）`,
             frame,
             run: () => runActionFrame(state, owner, frame),
         }])

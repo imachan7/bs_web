@@ -362,6 +362,23 @@ export function millDeck(
         putToTrash(state, pid, cardId)
         milled.push(cardId)
         if (options?.until?.(cardId)) break
+        // CB16-041（Q14631）：自身を召喚できる効果と Lv1 のデッキ破棄禁止（noDeckMill）を併せ持つカードは、
+        // 破棄された瞬間に即時召喚されるため残りの破棄を止める
+        if (!suppressMilled) {
+            const trashOff = trashCardEffectsDisabled(state, cardId, pid)
+            const usable = getCard(cardId).effects.filter((e) => !trashOff || ("beforeTrash" in e && e.beforeTrash === true))
+            const stopsBySummonNoMill =
+                usable.some(
+                    (e) =>
+                        e.kind === "onMilledFromDeck" &&
+                        e.then === "summonThisSpiritFree" &&
+                        (e.by === "anyEffect" || (byOpponent && e.by !== "ownEffect" && (e.by !== "opponentSpiritEffect" || effectSourceTypeMatches(["spirit"], cause?.sourceType, cause?.extraSourceTypes)))),
+                ) &&
+                getCard(cardId).effects.some(
+                    (e) => e.kind === "globalConstraint" && e.constraint.type === "noDeckMill" && (e.levels === null || e.levels.includes(1)),
+                )
+            if (stopsBySummonNoMill) break
+        }
         // 器BS16：then:"destroyMillSource"（BS16-002パイルドラコ）は**破棄された瞬間**に発揮し、
         // その回の破棄の残りを打ち切る。byOpponentのときだけ判定する（自分自身のミルでは発火しない）
         if (byOpponent && !suppressMilled) {

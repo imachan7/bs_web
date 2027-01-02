@@ -2,6 +2,7 @@
 import { grandwalkerAbilities, grandwalkerSkillBlockedFor, grandwalkerTenshinBlockedFor, grandwalkerSkillCost, grandwalkerSkillPayableCores, grandwalkerTakeableCores, matchingGrandwalkers, nexusInstances, nexusKindRules, printedSkillCount, printedSkillDiscount } from "./grandwalker"
 import { handIgnoresBan } from "./handImmunity"
 import { isWaiting } from "./waiting"
+import { coreIntakeRefused } from "./coreIntake"
 import { isOnlyColor, battlers } from "./level"
 import { sagaOnceHost } from "./sagaBrave"
 import { combatants, containsTenshinAction } from "./tenshin"
@@ -531,6 +532,15 @@ export function activatableAbility(
 // （合体中のブレイヴは、レベルもバトル参加もホストのものを見る）
 // 発生源（スピリット状態のイリテバン）に合体させられる自分のスピリット状態のブレイヴ。
 // 合体条件は発生源をスピリットとして見る（コスト4。2026-10-16 ユーザー確認）
+// 発生源のコアを配る効果（CB16-068）を使えない理由。使えれば null。サーバーと画面の両方で使う
+export function distributeSelfCoresDenial(board: Board, pid: PlayerId, self: CardInstance, filter: ResolvedTargetFilter): string | null {
+    if (self.cores <= 0) return "移動できるコアがありません"
+    const hasTarget = board.players[pid].field.spirits.some(
+        (s) => s.instanceId !== self.instanceId && !isWaiting(s) && !coreIntakeRefused(s, self.instanceId) && matchesTarget(board, pid, s, filter, self.instanceId),
+    )
+    return hasTarget ? null : "対象のスピリットがいません"
+}
+
 export function braveCombineOntoSelfCandidates(board: Board, pid: PlayerId, self: CardInstance, opts?: { alsoCombinedBraves?: true; braveFamily?: FamilyFilter }): CardInstance[] {
     if ((self.braveRefs ?? []).length > 0) return []
     // 候補の集め方（系統の絞り・スピリット状態＋alsoCombinedBraves なら合体中）は combineOwnBrave と同じ
@@ -734,6 +744,7 @@ function activatableAbilitiesOf(
         // 残り7軸は素通り＝ボタンが出てサーバーに拒否される形だった）
         if (activatedConditionsDenial(board, pid, source, host, e.condition) !== null) continue
         if (e.action.type === "combineOwnBrave" && e.action.hostSelf && braveCombineOntoSelfCandidates(board, pid, source, e.action).length === 0) continue
+        if (e.action.type === "distributeSelfCores" && distributeSelfCoresDenial(board, pid, source, e.action.filter) !== null) continue
         if (
             e.action.type === "combineOwnBrave" &&
             e.action.selfBrave &&

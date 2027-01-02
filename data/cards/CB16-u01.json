@@ -1,0 +1,1499 @@
+[
+  {
+    "cardId": "CB16-001",
+    "name": "EWACジェガン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 2000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のアタックステップ開始時』\n自分のデッキの上から1枚のカードの内容を見ることができる。\nそれが系統：「連邦」を持つカードのとき、そのカードを相手に見せることで手札に加える。\n残ったカードはデッキの上か下に戻す。\nLv2『お互いのアタックステップ』\n相手のスピリットがいる間、このスピリット以外の系統：「連邦」を持つ自分のスピリットすべてをBP+2000する。",
+    "effects": [
+      {
+        "id": "CB16-001-e1",
+        "kind": "step",
+        "step": "attack",
+        "turn": "own",
+        "levels": [1, 2],
+        "optional": true,
+        "action": {
+          "type": "peekOwnDeckTop",
+          "count": 1,
+          "takeToHand": 1,
+          "pick": { "family": "連邦" },
+          "revealToTake": true
+        }
+      },
+      {
+        "id": "CB16-001-e2",
+        "kind": "aura",
+        "levels": [2],
+        "aura": {
+          "type": "bp",
+          "target": "ownAll",
+          "filter": { "family": "連邦", "excludeSelf": true },
+          "amount": 2000,
+          "phaseTurn": { "phase": "attack", "turn": "both" },
+          "condition": { "opponentSpiritMatches": {} }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-002",
+    "name": "ザクI・スナイパータイプ［カークス機］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 2,
+    "reduction": [
+      "red",
+      "green"
+    ],
+    "family": [
+      "MS",
+      "ジオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのスピリットを疲労できる。\nそうしたとき、自分の手札にあるカード名に「シャンブロ」/「ロニ・ガーベイ」を含むカード1枚ずつを、軽減シンボルすべてを満たして召喚できる。\nLv1･Lv2『相手によるこのスピリットの消滅/破壊時』\nカード名：「ロニ・ガーベイ」と合体している自分のスピリットすべてを回復させ、このターンの間、そのスピリットに赤シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB16-002-e1",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [1, 2],
+        "cost": { "exhaustSelf": true },
+        "action": {
+          "type": "moveCards",
+          "from": "hand",
+          "dest": "summon",
+          "pay": "cost",
+          "fullReduction": true,
+          "count": 1,
+          "picks": [
+            { "nameIncludes": "シャンブロ" },
+            { "nameIncludes": "ロニ・ガーベイ" }
+          ],
+          "picksOptional": true
+        }
+      },
+      {
+        "id": "CB16-002-e2a",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [1, 2],
+        "optional": false,
+        "condition": { "selfDestroyedByOpponent": true },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "refresh", "all": true, "filter": { "braveName": "ロニ・ガーベイ" } },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": { "braveName": "ロニ・ガーベイ" },
+              "content": [{ "type": "symbolAdd", "color": "red", "count": 1 }]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-002-e2b",
+        "kind": "triggered",
+        "trigger": "onVanish",
+        "levels": [1, 2],
+        "optional": false,
+        "condition": { "selfVanishedByOpponent": true },
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "refresh", "all": true, "filter": { "braveName": "ロニ・ガーベイ" } },
+            {
+              "type": "timedEffect",
+              "duration": "turn",
+              "side": "own",
+              "all": true,
+              "filter": { "braveName": "ロニ・ガーベイ" },
+              "content": [{ "type": "symbolAdd", "color": "red", "count": 1 }]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-003",
+    "name": "イフリート・シュナイド",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red",
+      "green"
+    ],
+    "family": [
+      "MS",
+      "ジオン"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nフラッシュ『このスピリットのアタック時』\n1コスト支払うことで、BP3000以下の相手のスピリット1体を破壊する。\nLv2『このスピリットのアタック時』\n系統：「連邦」を持つスピリットがいるとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB16-003-e1",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "condition": "selfAttacking",
+        "levels": [1, 2],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "removeCores",
+            "side": "own",
+            "from": ["field", "reserve"],
+            "to": "trash",
+            "target": "spread",
+            "count": 1
+          },
+          "then": { "type": "destroy", "count": 1, "filter": { "maxBp": 3000 } }
+        }
+      },
+      {
+        "id": "CB16-003-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": false,
+        "condition": { "anySideSpiritMatches": { "family": "連邦" } },
+        "action": { "type": "placeCores", "from": "void", "to": "spirit", "target": "self", "count": 1 }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-004",
+    "name": "シルヴァ・バレト［ガエル機］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2\nカード名に「ユニコーンガンダム」を含む自分のスピリットが《零転醒》を発揮するとき、自分のカウントを0として扱う。\nさらに、系統：「パイロット」/「クルー」を持つ自分の赤のブレイヴすべては、相手の効果で破壊されない。\nLv1･Lv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB16-004-e1a",
+        "kind": "treatCountAsZeroForRebirth",
+        "levels": [1, 2],
+        "filter": { "nameContains": "ユニコーンガンダム" },
+        "zeroRebirthOnly": true
+      },
+      {
+        "id": "CB16-004-e1b",
+        "kind": "globalConstraint",
+        "levels": [1, 2],
+        "constraint": {
+          "type": "ownBraveIndestructibleByOpponent",
+          "color": "red",
+          "family": ["パイロット", "クルー"],
+          "includeSpiritState": true
+        }
+      },
+      {
+        "id": "CB16-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "destroy", "count": 1, "filter": { "maxBp": 5000 } },
+            { "type": "draw", "count": 1 }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-005",
+    "name": "ゼー・ズール",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き",
+      "水中"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から5枚オープンできる。\nその中の系統：「MA」と「水中」を持つ赤のカードすべてと、系統：「ジオン」を持つ赤のカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "CB16-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "revealOpen", "count": 5 },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "pick": { "color": "red", "familyAll": ["MA", "水中"] },
+              "count": "all"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "pick": { "color": "red", "family": "ジオン" },
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-006",
+    "name": "バイアラン・カスタム",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "手札にあるこのカードは、系統：「連邦」を持つ自分のスピリットが相手によって破壊されたとき、コストを支払わずに召喚できる。\nLv1･Lv2『このスピリットの召喚/アタック時』\nBP合計5000まで相手のスピリットを好きなだけ破壊する。\nLv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、相手のスピリットがいるとき、このスピリットは回復できる。",
+    "effects": [
+      {
+        "id": "CB16-006-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "zones": ["hand"],
+        "pay": "free",
+        "cause": { "destroyed": "opponent", "vanished": "none" },
+        "filter": { "family": "連邦" }
+      },
+      {
+        "id": "CB16-006-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "action": { "type": "destroy", "count": "any", "budget": { "by": "bp", "amount": 5000 } }
+      },
+      {
+        "id": "CB16-006-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": false,
+        "action": { "type": "destroy", "count": "any", "budget": { "by": "bp", "amount": 5000 } }
+      },
+      {
+        "id": "CB16-006-e3",
+        "kind": "activated",
+        "timing": "flashBattle",
+        "levels": [2],
+        "oncePerTurn": true,
+        "condition": { "count": "opponentSpirits", "atLeast": 1 },
+        "action": { "type": "refresh", "target": "self" }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-007",
+    "name": "シナンジュ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nお互いのアタックステップのフラッシュタイミングで、2コスト支払うことで、このスピリットを裏返す。\nLv1･Lv2『このスピリットのアタック時』\n自分のトラッシュの[ソウルコア]以外のコア3個を系統：「袖付き」を持つ自分のスピリットに置く。\nこの効果はターンに1回しか使えない。\nLv2『このスピリットのアタック時』\nBP7000以下の相手のスピリット1体を破壊することで、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB16-007-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "placeCores",
+          "from": "trash",
+          "excludeSoulCore": true,
+          "to": "spirit",
+          "spread": true,
+          "filter": { "family": "袖付き" },
+          "count": 3
+        }
+      },
+      {
+        "id": "CB16-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": false,
+        "action": {
+          "type": "pay",
+          "cost": { "type": "destroy", "count": 1, "filter": { "maxBp": 7000 } },
+          "then": { "type": "refresh", "target": "self" }
+        }
+      }
+    ],
+    "face": "front",
+    "backFace": "CB16-007_B",
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [1, 2],
+        "countMax": 0,
+        "when": [{ "on": "flashTiming", "turn": "both", "condition": null }],
+        "cores": { "type": "none" },
+        "pay": { "type": "cost", "cost": 2 }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-007_B",
+    "name": "ネオ・ジオング",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [],
+    "family": [
+      "MA",
+      "袖付き"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red",
+      "red"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒/アタック時』\n相手のトラッシュにあるスピリットカードに書かれた『このスピリットのアタック時』を含む効果1つを、Lvを無視してこのスピリットの効果として発揮できる。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nカード名：「フル・フロンタル」との合体中、相手のデッキを上から4枚破棄でき、破棄したコスト3以下のカード2枚につき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB16-007_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "action": {
+          "type": "fireLastMovedTrigger",
+          "source": "opponentTrash",
+          "trigger": "onAttack",
+          "pick": { "cardType": "spirit" },
+          "asSelf": true,
+          "includeCompoundTriggers": true,
+          "allowFlashAttack": true
+        }
+      },
+      {
+        "id": "CB16-007_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "action": {
+          "type": "fireLastMovedTrigger",
+          "source": "opponentTrash",
+          "trigger": "onAttack",
+          "pick": { "cardType": "spirit" },
+          "asSelf": true,
+          "includeCompoundTriggers": true,
+          "allowFlashAttack": true
+        }
+      },
+      {
+        "id": "CB16-007_B-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "whileCombined": true,
+        "condition": { "selfHasBraveNamed": "フル・フロンタル" },
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "discard", "from": "deck", "side": "opponent", "count": 4 },
+            {
+              "type": "lifeCrush",
+              "count": 0,
+              "dest": "reserve",
+              "countCounter": { "div": [{ "lastMilled": { "cost": { "max": 3 } } }, 2] }
+            }
+          ]
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB16-007",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB16-008",
+    "name": "シャンブロ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MA",
+      "袖付き",
+      "水中"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 13000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のネクサス1つを破壊し、自分はデッキから2枚ドローする。\nこの効果発揮後、相手のネクサスがあるとき、1コスト支払うことで、このスピリットは回復する。\nLv2『自分のアタックステップ』\n系統：「水中」を持つ自分のスピリットがアタックしたとき、BP7000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB16-008-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "destroy", "nexus": "only", "count": 1 },
+            { "type": "draw", "count": 2 },
+            { "type": "settleDerived" },
+            {
+              "type": "if",
+              "cond": { "count": { "opponentNexuses": {} }, "atLeast": 1 },
+              "then": {
+                "type": "pay",
+                "confirmAtResolve": true,
+                "cost": {
+                  "type": "removeCores",
+                  "side": "own",
+                  "from": ["field", "reserve"],
+                  "to": "trash",
+                  "target": "spread",
+                  "count": 1
+                },
+                "then": { "type": "refresh", "target": "self" }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-008-e2",
+        "kind": "fieldEvent",
+        "event": "anySpiritAttacked",
+        "levels": [2],
+        "phase": "attack",
+        "turn": "own",
+        "subjectSide": "own",
+        "subjectFilter": { "family": "水中" },
+        "ignoreEventTarget": true,
+        "action": { "type": "destroy", "count": 1, "filter": { "maxBp": 7000 } }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-009",
+    "name": "ユニコーンガンダム［覚醒 シールド・ファンネル装備］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 8000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 12000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "手札にあるこのカードは、相手によって自分のライフが減るとき、自分のトラッシュにある「ユニコーン」3枚をデッキの下に戻すことで、コストを支払わずに召喚する。\nそうしたとき、このターンの間、自分のライフは1しか減らない。\nLv2･Lv3『このスピリットのアタック時』\nシンボル1つの相手のスピリット/ネクサス1つを破壊する。",
+    "effects": [
+      {
+        "id": "CB16-009-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownLifeLost",
+        "cause": "opponent",
+        "zones": ["hand"],
+        "pay": "free",
+        "cost": {
+          "trashToDeckBottom": {
+            "pick": { "nameIncludes": "ユニコーン" },
+            "count": 3
+          }
+        },
+        "then": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "content": [
+            {
+              "type": "playerRule",
+              "rule": { "type": "lifeGuard", "max": 1, "total": true }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "removeOneOfAnyType",
+          "mode": "destroy",
+          "types": ["spirit", "nexus"],
+          "symbolCount": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-010",
+    "name": "ユニコーンガンダム2号機 バンシィ・ノルン［デストロイモード サイコ・フィールド］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 8,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "連邦"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 11000
+      },
+      {
+        "level": 3,
+        "cores": 6,
+        "bp": 20000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nコア1個以下の相手のスピリット2体を破壊する。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nコア3個以上の相手のスピリット1体を破壊する。\n【合体中】Lv2･Lv3『自分のアタックステップ』\nブレイヴの「リディ」との合体中、破壊された相手のスピリット/ネクサスのコアすべては、リザーブではなくトラッシュに置かれる。",
+    "effects": [
+      {
+        "id": "CB16-010-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": ["spirit", "ultimate"],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "destroy", "count": 2, "filter": { "maxCores": 1 } },
+            { "type": "settleDerived" },
+            { "type": "summon", "from": "burst" }
+          ]
+        }
+      },
+      {
+        "id": "CB16-010-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": { "type": "destroy", "count": 1, "filter": { "minCores": 3 } }
+      },
+      {
+        "id": "CB16-010-e3",
+        "kind": "destroyedCoresToTrash",
+        "levels": [2, 3],
+        "whileCombined": true,
+        "phaseTurn": { "phase": "attack", "turn": "own" },
+        "side": "opponent",
+        "condition": { "selfMatches": { "braveNameContains": "リディ" } },
+        "includeNexus": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-011",
+    "name": "鉄華団モビルワーカー",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 1,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "支援機",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1『自分のアタックステップ』\nこのスピリットのブレイヴのシンボルを0にする。\nLv1･Lv2『相手によるこのスピリットの破壊時』\nこのスピリット以外の系統：「鉄華団」を持つ自分のスピリット/ネクサスがあるとき、自分のデッキを上から1枚破棄することで、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB16-011-e1",
+        "kind": "selfCombinedBraveSymbolsZero",
+        "levels": [1],
+        "phaseTurn": { "phase": "attack", "turn": "own" }
+      },
+      {
+        "id": "CB16-011-e2",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [1, 2],
+        "optional": false,
+        "condition": { "selfDestroyedByOpponent": true },
+        "action": {
+          "type": "if",
+          "cond": {
+            "anyOf": [
+              { "count": { "ownSpirits": { "family": "鉄華団", "excludeSelf": true } }, "atLeast": 1 },
+              { "count": { "ownNexuses": { "family": "鉄華団" } }, "atLeast": 1 }
+            ]
+          },
+          "then": {
+            "type": "pay",
+            "cost": { "type": "discard", "from": "deck", "side": "own", "count": 1 },
+            "then": { "type": "draw", "count": 1 }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-012",
+    "name": "百錬",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "テイワズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。\nLv2『このスピリットのアタック時』\nこのターンの間、このスピリット以外の系統：「テイワズ」を持つ自分のスピリット1体に紫シンボル1つを追加する。",
+    "effects": [
+      {
+        "id": "CB16-012-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "action": { "type": "draw", "count": 1 }
+      },
+      {
+        "id": "CB16-012-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "duration": "turn",
+          "side": "own",
+          "count": 1,
+          "filter": { "family": "テイワズ", "excludeSelf": true },
+          "content": [{ "type": "symbolAdd", "color": "purple", "count": 1 }]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-013",
+    "name": "流星号［グレイズ改弐］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手札/手元にあるこのカードは、系統：「鉄華団」を持つ自分のスピリットが相手によってフィールドを離れるとき、コストを支払わずに召喚できる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB16-013-e1",
+        "kind": "freeSummonFromHand",
+        "levels": null,
+        "event": "ownSpiritDestroyed",
+        "zones": ["hand", "tegamoto"],
+        "pay": "free",
+        "cause": { "destroyed": "opponent", "vanished": "opponent" },
+        "alsoOnReturnByOpponent": "leave",
+        "filter": { "family": "鉄華団" },
+        "oncePerTurnByName": true
+      },
+      {
+        "id": "CB16-013-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2],
+        "optional": false,
+        "action": { "type": "draw", "count": 1 }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-014",
+    "name": "ガンダム・バルバトス［第1形態］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「ガンダム・バルバトス［第1形態］」以外の系統：「鉄華団」を持つカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2･Lv3『自分のエンドステップ』\nこのターン、自分のスピリットがアタックしていたとき、自分のトラッシュにあるカード名に「バルバトス」を含むコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "CB16-014-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "revealOpen", "count": 3 },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "pick": { "family": "鉄華団", "nameExcludes": "ガンダム・バルバトス［第1形態］" },
+              "count": 1
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-014-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [2, 3],
+        "action": {
+          "type": "if",
+          "cond": { "count": "ownAttacksThisTurn", "atLeast": 1 },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "free",
+            "pick": { "cardType": "spirit", "nameIncludes": "バルバトス", "cost": { "max": 4 } },
+            "count": 1,
+            "optional": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-015",
+    "name": "ガンダム・バルバトス［第2形態］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、自分のアタックステップ開始時に召喚できる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2\n系統：「鉄華団」を持つ自分のスピリット/ブレイヴすべては、相手の効果でフィールドから手札/デッキに戻らない。\nLv2『自分のエンドステップ』\nこのターン、自分のスピリットがアタックしていたとき、自分のトラッシュにあるカード名に「バルバトス」を含むコスト4以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "CB16-015-e1",
+        "kind": "trashSummonAtStep",
+        "step": "attack",
+        "turn": "own",
+        "onceScope": "name"
+      },
+      {
+        "id": "CB16-015-e2",
+        "kind": "globalConstraint",
+        "levels": [1, 2],
+        "constraint": {
+          "type": "cantBounce",
+          "side": "own",
+          "by": "opponentEffect",
+          "to": ["hand", "deck"],
+          "target": { "family": "鉄華団" },
+          "includeBrave": true
+        }
+      },
+      {
+        "id": "CB16-015-e3",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [2],
+        "action": {
+          "type": "if",
+          "cond": { "count": "ownAttacksThisTurn", "atLeast": 1 },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "free",
+            "pick": { "cardType": "spirit", "nameIncludes": "バルバトス", "cost": { "max": 4 } },
+            "count": 1,
+            "optional": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-016",
+    "name": "漏影",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "鉄華団",
+      "テイワズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n自分のデッキを上から3枚破棄できる。\nその後、自分のトラッシュにある、カード名：「漏影」以外の、系統：「鉄華団」/「テイワズ」を持つカード1枚を手札に戻し、カード名に「百錬」を含むカードを戻したとき、自分はデッキから1枚ドローする。\nLv1･Lv2･Lv3\n系統：「鉄華団」を持つ自分のスピリットが《零転醒》を発揮するとき、自分のカウントを0として扱う。",
+    "effects": [
+      {
+        "id": "CB16-016-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "if",
+              "optional": true,
+              "then": { "type": "discard", "from": "deck", "side": "own", "count": 3 }
+            },
+            {
+              "type": "moveCards",
+              "from": "trash",
+              "dest": "hand",
+              "pick": { "family": ["鉄華団", "テイワズ"], "nameExcludes": "漏影" },
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": { "last": { "nameIncludes": "百錬" } },
+              "then": { "type": "draw", "count": 1 }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-016-e2",
+        "kind": "treatCountAsZeroForRebirth",
+        "levels": [1, 2, 3],
+        "filter": { "family": "鉄華団" },
+        "zeroRebirthOnly": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-017",
+    "name": "ガンダム・バルバトス［第3形態］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに召喚する。\nその後、自分の手札/トラッシュにある系統：「鉄華団」を持つブレイヴカード/ネクサスカード1枚を、1コスト支払って召喚/配置できる。\nLv2･Lv3『自分のエンドステップ』\nこのターン、自分のスピリットがアタックしていたとき、自分のトラッシュにあるカード名に「バルバトス」を含むコスト6以下のスピリットカード1枚を、コストを支払わずに召喚できる。",
+    "effects": [
+      {
+        "id": "CB16-017-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            { "type": "summon", "from": "burst" },
+            {
+              "type": "moveCards",
+              "from": "hand",
+              "alsoFrom": "trash",
+              "dest": "summonOrPlace",
+              "pay": { "fixed": 1 },
+              "pick": { "cardType": ["brave", "nexus"], "family": "鉄華団" },
+              "count": 1,
+              "optional": true
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-017-e2",
+        "kind": "step",
+        "step": "end",
+        "turn": "own",
+        "levels": [2, 3],
+        "action": {
+          "type": "if",
+          "cond": { "count": "ownAttacksThisTurn", "atLeast": 1 },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "free",
+            "pick": { "cardType": "spirit", "nameIncludes": "バルバトス", "cost": { "max": 6 } },
+            "count": 1,
+            "optional": true
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-018",
+    "name": "百里",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 5,
+    "reduction": [
+      "purple",
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "MS",
+      "テイワズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手のスピリット/アルティメットのアタック後】\nこのカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚/アタック時』\n系統：「テイワズ」を持つ自分のスピリット1体につき、相手のスピリット1体のコアを、1個になるようにリザーブに置く。\nLv2･Lv3『このスピリットのアタック時』\nこのスピリットは、このスピリットのコアの数以下の相手のスピリットからブロックされない。",
+    "effects": [
+      {
+        "id": "CB16-018-e1",
+        "kind": "burst",
+        "event": "anySpiritAttacked",
+        "subjectSide": "opponent",
+        "subjectKinds": ["spirit", "ultimate"],
+        "action": { "type": "summon", "from": "burst" }
+      },
+      {
+        "id": "CB16-018-e2a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": ["spirit"],
+          "to": "reserve",
+          "target": "one",
+          "targetsCounter": { "ownSpirits": { "family": "テイワズ" } },
+          "count": "all",
+          "leaveAtLeast": 1
+        }
+      },
+      {
+        "id": "CB16-018-e2b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [1, 2, 3],
+        "optional": false,
+        "action": {
+          "type": "removeCores",
+          "side": "opponent",
+          "from": ["spirit"],
+          "to": "reserve",
+          "target": "one",
+          "targetsCounter": { "ownSpirits": { "family": "テイワズ" } },
+          "count": "all",
+          "leaveAtLeast": 1
+        }
+      },
+      {
+        "id": "CB16-018-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [2, 3],
+        "optional": false,
+        "action": {
+          "type": "timedEffect",
+          "whileEntry": true,
+          "duration": "battle",
+          "target": "self",
+          "content": [
+            {
+              "type": "unblockable",
+              "fromMaxCoresSelf": true,
+              "opponentOnly": true,
+              "from": { "kinds": ["spirit"] }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

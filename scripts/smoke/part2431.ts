@@ -467,6 +467,12 @@ function finishAfterRebirthChoice(s: GameState, acceptCoreMove = true): void {
     while (s.pendingChoice && guard++ < 40) {
         const pc = s.pendingChoice
         if (pc.kind === "option" && pc.options && pc.options.length > 0) {
+            if (!acceptCoreMove && (pc.prompt.includes("復活") || pc.prompt.includes("残し"))) {
+                // CB16-023_B：場を離れさせる場面では「残る」を断る
+                const decline = pc.options.find((o) => o.includes("残らない") || o.includes("しない"))
+                act(s, pc.pid, decline !== undefined ? { type: "resolveChoice", option: decline } : { type: "resolveChoice" })
+                continue
+            }
             if (!acceptCoreMove && pc.prompt.includes("コア")) {
                 const decline = pc.options.find((o) => o.includes("置かない") || o.includes("しない"))
                 if (decline !== undefined) {
@@ -514,6 +520,11 @@ function prepareRebirthPay(s: GameState, pay: RebirthPay | null): { beforeTrashE
                     const cid = makeMatchingSpirit({ color: colors[i]! }, { colors: [colors[i]!] })
                     putOnField(s, "p1", cid, 1)
                 }
+                break
+            }
+            case "destroySpirit": {
+                const cid = makeMatchingSpirit(pay.filter)
+                putOnField(s, "p1", cid, 1)
                 break
             }
             default: {
@@ -740,10 +751,16 @@ function fireRebirthWhen(
         }
         case "flashTiming": {
             const atk = putOnField(s, "p1", VANILLA, 1)
-            if (when.condition !== null) {
-                const symCard = [...CARD_DB.values()].find((c) => c.type === "spirit" && c.symbol.length >= when.condition!.anyFieldSpiritMinSymbols)
-                assert(symCard !== undefined, `${front.cardId} flashTiming: シンボル${when.condition.anyFieldSpiritMinSymbols}以上のスピリットが見つからない`)
+            if (when.condition !== null && "anyFieldSpiritMinSymbols" in when.condition) {
+                const minSym = when.condition.anyFieldSpiritMinSymbols
+                const symCard = [...CARD_DB.values()].find((c) => c.type === "spirit" && c.symbol.length >= minSym)
+                assert(symCard !== undefined, `${front.cardId} flashTiming: シンボル${minSym}以上のスピリットが見つからない`)
                 putOnField(s, "p1", symCard!.cardId, 1)
+            } else if (when.condition !== null && "ownNexusHasFamily" in when.condition) {
+                const fam = when.condition.ownNexusHasFamily
+                const nexus = [...CARD_DB.values()].find((c) => c.type === "nexus" && c.family.includes(fam))
+                assert(nexus !== undefined, `${front.cardId} flashTiming: 系統「${fam}」のネクサスが見つからない`)
+                putOnField(s, "p1", nexus!.cardId, 1)
             }
             s.turnPlayer = "p1"
             s.priorityPlayer = "p1"
@@ -863,6 +880,27 @@ function fireRebirthWhen(
             s.players.p1.hand.push(chgId)
             const err = act(s, "p1", { type: "useHandAbility", handIndex: s.players.p1.hand.length - 1, effectId: `${chgId}-e1` })
             assert(err === null, `${front.cardId} ownChangeResolved: ${err ?? ""}`)
+            return
+        }
+        case "opponentEndStep": {
+            // C16B-13：合体中ブレイヴの《零転醒》。ホストに合体させ、相手ターンでエンドステップへ進める
+            const host = putOnField(s, "p1", VANILLA, 2)
+            host.isRested = self.isRested
+            attachBrave(s, "p1", host, self)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "attack"
+            const err = act(s, "p2", { type: "endTurn" })
+            assert(err === null, `${front.cardId} opponentEndStep nextPhase: ${err ?? ""}`)
+            return
+        }
+        case "selfOrHostLeavesField": {
+            const host = putOnField(s, "p1", VANILLA, 2)
+            attachBrave(s, "p1", host, self)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "main"
+            playMagicViaAction(s, "p2", H_DESTROY_SP, host.instanceId)
             return
         }
         default: {
@@ -988,7 +1026,7 @@ for (const front of FRONT_CARDS) {
             const startCores = coresForRebirth(front, rb)
             const self = putOnField(s, "p1", front.cardId, startCores)
             // selfAttacks/selfBattleEnd/selfBlockedBy/selfBlocks 以外は疲労状態で置いて疲労引継ぎも確かめる
-            const testRested = when.on !== "selfAttacks" && when.on !== "selfBattleEnd" && when.on !== "selfBlockedBy" && when.on !== "selfBlocks"
+            const testRested = when.on !== "opponentEndStep" && when.on !== "selfAttacks" && when.on !== "selfBattleEnd" && when.on !== "selfBlockedBy" && when.on !== "selfBlocks"
             if (testRested) self.isRested = true
             const restedBefore = self.isRested
             const beforeCores = self.cores
@@ -1023,7 +1061,7 @@ for (const front of FRONT_CARDS) {
             }
 
             verifyCoresAfterFlip(s, flipped!, rb.cores, beforeCores, paySnap.beforeReserve, `${front.cardId} (${when.on})`, back)
-            if (rb.pay?.type === "cost") {
+            if (rb.pay?.type === "cost" && rb.whileCombined !== true) {
                 assert(s.players.p1.reserve <= paySnap.beforeReserve - rb.pay.cost, `${front.cardId}: 転醒の支払いコストが引かれた`)
             } else if (rb.pay?.type === "excludeOwnTrash") {
                 assert(s.players.p1.excludedCards.length >= paySnap.beforeTrashExcluded + rb.pay.count, `${front.cardId}: 転醒のトラッシュ除外が払われた`)
