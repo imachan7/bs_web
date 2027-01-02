@@ -3,6 +3,7 @@
 import { assert, createGame, getCard, handleAction, putOnField, refreshLevelAsOverrides, runTurnStart } from "./helpers"
 import type { CardInstance, GameAction, GameState, PlayerId } from "./helpers"
 import { attachBrave } from "../../server/src/logic/brave"
+import { addCount } from "../../server/src/logic/count"
 import { CARD_DB } from "../../server/src/logic/GameState"
 
 const V = "BS01-002" // ロクケラトプス（赤・コスト1）
@@ -227,6 +228,27 @@ for (const withHost of [true, false]) {
     const swapped = s.players.p1.field.spirits.find((x) => x.cardId === "CB16-XX01")
     assert(withHost ? swapped !== undefined && !swapped.isRested && s.players.p1.hand.includes("CB16-XX01") : swapped === undefined && s.players.p1.trashCards.includes("CB16-XX01"),
         withHost ? "「ダブルオー」と回復状態で入れ替わり、元のカードは手札に戻る" : "「ダブルオー」がいなければ、使ったカードはトラッシュへ")
+}
+
+console.log("=== 078：トラッシュの「グラハム」を召喚し、カウントが1以上でも裏返せる（Q26363） ===")
+for (const flip of [true, false]) {
+    const s = flashInOpponentAttack((g) => {
+        g.players.p1.hand = ["CB16-078"]
+        g.players.p1.trashCards = ["CB16-065"]
+        g.players.p1.reserve = 15
+    })
+    addCount(s, "p1", 2)
+    must(s, "p1", { type: "castMagic", handIndex: 0, timing: "flash" }, "愛と憎しみを超えた宿命")
+    for (let i = 0; i < 20 && s.pendingChoice; i++) {
+        const c = s.pendingChoice
+        const isFlip = c.prompt.includes("転醒させますか")
+        const err = act(s, c.pid, isFlip && !flip ? { type: "resolveChoice" }
+            : c.options?.length ? { type: "resolveChoice", option: c.options[0]! }
+            : c.candidates.length > 0 ? { type: "resolveChoice", instanceId: c.candidates[0]! }
+            : { type: "resolveChoice", cardIndex: c.cardIndices?.[0] ?? 0 })
+        if (err !== null) throw new Error(`${c.prompt}: ${err}`)
+    }
+    assert(has(s, "p1", flip ? "CB16-065_B" : "CB16-065"), flip ? "カウント2でも裏返って、ミスター・ブシドーになる" : "裏返さないことも選べる")
 }
 
 console.log("すべてのチェックに合格しました 🎉（part2510）")
