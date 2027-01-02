@@ -120,8 +120,9 @@ export function payingStageNeeds(view: GameView, paying: PayingState): { cost: n
                       ...(paying.flashTrashExcludeIndices && paying.flashTrashExcludeIndices.length > 0 ? { flashTrashExcludeCount: paying.flashTrashExcludeIndices.length } : {}),
                       ...(isSoku ? { viaShinsoku: true } : {}),
                       ...(excludeSymbolIds !== undefined ? { excludeSymbolIds } : {}),
+                      ...(paying.mode?.kind === "flashSummon" ? { flashSummonEffectId: paying.mode.effectId } : {}),
                   })
-                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0, isSoku, excludeSymbolIds)
+                : effectiveCost(view, view.you, card, false, exSymbols, false, fromHand, false, costOrigin, isMagicUse ? undefined : paying.useOptionalCost, isMagicUse, false, millDeckCount, undefined, undefined, paying.flashTrashExcludeIndices?.length ?? 0, isSoku, excludeSymbolIds, !isMagicUse && paying.mode?.kind === "flashSummon" ? paying.mode.effectId : undefined)
     // 置くコア数。サーバー（placedCoresForSummon）と同じ計算。《真界放》マーカー付きで
     // [ソウルコア]を維持コアに使う選択ならwaiver配置（1コア）になる
     const maintain =

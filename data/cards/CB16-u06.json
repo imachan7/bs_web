@@ -1,0 +1,956 @@
+[
+  {
+    "cardId": "CB16-066",
+    "name": "ハンマーヘッド",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "母艦",
+      "テイワズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\nこのカードをコストを支払わずに配置する。\nLv1･Lv2『このネクサスの配置時』\n疲労状態のコスト6以下の相手のスピリット1体を破壊することで、自分はデッキから1枚ドローする。\nLv2\nフラッシュ『自分のアタックステップ』\nこのネクサスを疲労させることで、自分のトラッシュにある系統：「テイワズ」を持つスピリットカード1枚を召喚する。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-066-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "deployNexus",
+          "from": "burst"
+        }
+      },
+      {
+        "id": "CB16-066-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "destroy",
+            "count": 1,
+            "filter": {
+              "rested": true,
+              "cost": {
+                "max": 6
+              }
+            }
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB16-066-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self"
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "cost",
+            "count": 1,
+            "pick": {
+              "cardType": "spirit",
+              "family": "テイワズ"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-067",
+    "name": "ビスケット・グリフォン",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "クルー",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『自分のメインステップ』\nこのネクサスを疲労させることで、自分のデッキを上から1枚オープンする。\nそれが系統：「鉄華団」を持つカードのとき、手札に加える。\n残ったカードは破棄する。\nこの効果はターンに1回しか使えない。\nLv2\n系統：「鉄華団」を持つ自分の効果で相手のスピリットを消滅/破壊したとき、ボイドからコア1個を自分のカード名：「オルガ・イツカ」に置ける。\nこの効果は重複しない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-067-e1",
+        "kind": "activated",
+        "timing": "main",
+        "levels": [
+          1,
+          2
+        ],
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self"
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "revealOpen",
+                "count": 1
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "hand",
+                "count": "all",
+                "pick": {
+                  "family": "鉄華団"
+                }
+              },
+              {
+                "type": "moveCards",
+                "from": "revealed",
+                "dest": "trash",
+                "count": "all"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB16-067-e2",
+        "kind": "fieldEvent",
+        "event": "opponentSpiritDestroyed",
+        "alsoOnVanish": true,
+        "destroyedByOwnEffect": {
+          "sourceFamily": "鉄華団"
+        },
+        "uniqueByName": true,
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "placeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "name": "オルガ・イツカ"
+          },
+          "from": "void",
+          "count": 1,
+          "share": "one",
+          "optional": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-068",
+    "name": "イサリビ",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "母艦",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 6,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【バースト：相手の『このスピリット/ブレイヴの召喚時』発揮後】\n相手のスピリットのコア1個をリザーブに置く。\nこの効果発揮後、このカードをコストを支払わずに配置する。\nLv1･Lv2『このネクサスの配置時』\n自分の手札1枚を破棄することで、自分はデッキから1枚ドローする。\nLv2\nフラッシュ『自分のアタックステップ』\nこのネクサスのコアすべてを系統：「鉄華団」を持つ自分のスピリットに好きなように置く。\nこのバトルの間、この効果でコアを置いたスピリットはブロックされない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-068-e1",
+        "kind": "burst",
+        "event": "opponentSummonEffectResolved",
+        "summonSourceTypes": [
+          "spirit",
+          "brave"
+        ],
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "count": 1,
+              "to": "reserve"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "deployNexus",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-068-e2",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "hand",
+            "side": "own",
+            "count": 1
+          },
+          "then": {
+            "type": "draw",
+            "count": 1
+          }
+        }
+      },
+      {
+        "id": "CB16-068-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "distributeSelfCores",
+          "filter": {
+            "family": "鉄華団"
+          },
+          "grantToRecipients": {
+            "duration": "battle",
+            "content": [
+              {
+                "type": "unblockable"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-069",
+    "name": "名瀬・タービン",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "艦長",
+      "テイワズ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「テイワズ」を持つカードすべてを手札に加える。\n残ったカードは破棄する。\nLv2\nフラッシュ『自分のアタックステップ』\nこのネクサスを疲労させることで、このバトルの間、系統：「鉄華団」/「テイワズ」を持つブレイヴと合体している自分のスピリット1体に紫シンボル1つを追加する。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-069-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": "all",
+              "pick": {
+                "family": "テイワズ"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-069-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "exhaust",
+            "target": "self"
+          },
+          "then": {
+            "type": "timedEffect",
+            "duration": "battle",
+            "side": "own",
+            "count": 1,
+            "filter": {
+              "braveFamily": [
+                "鉄華団",
+                "テイワズ"
+              ]
+            },
+            "whileTargetMatches": {
+              "braveFamily": [
+                "鉄華団",
+                "テイワズ"
+              ]
+            },
+            "content": [
+              {
+                "type": "symbolAdd",
+                "color": "purple",
+                "count": 1
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-070",
+    "name": "ミネルバ",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white"
+    ],
+    "family": [
+      "母艦",
+      "ザフト",
+      "FAITH"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「母艦」を持たない系統：「ザフト」/「FAITH」を持つカード1枚を手札に加える。\n残ったカードはデッキの下に戻す。\nLv1･Lv2【弾幕：コスト4以下】\nこのネクサスはコスト4以下の相手の効果を受けない。\nLv2\nフラッシュ『お互いのアタックステップ』\nターンに1回、2コスト支払うことで、コスト6以下の相手のスピリット1体か、コスト3以下の相手のスピリットすべてを手札に戻す。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-070-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": [
+                  "ザフト",
+                  "FAITH"
+                ],
+                "familyExclude": "母艦"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckBottom",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-070-e2",
+        "kind": "keyword",
+        "keyword": "danmaku",
+        "levels": [
+          1,
+          2
+        ],
+        "sourceMaxCost": 4
+      },
+      {
+        "id": "CB16-070-e3",
+        "kind": "activated",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "cost": {
+          "reserveToTrash": 2
+        },
+        "action": {
+          "type": "chooseActionMode",
+          "viableOnly": true,
+          "modes": [
+            {
+              "label": "コスト6以下の相手のスピリット1体を手札に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 1,
+                  "filter": {
+                    "cost": {
+                      "max": 6
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "label": "コスト3以下の相手のスピリットすべてを手札に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "all": true,
+                  "filter": {
+                    "cost": {
+                      "max": 3
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-071",
+    "name": "ビリー・カタギリ",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "クルー"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から4枚オープンできる。\nその中のカード名に「グラハム」を含むカード1枚と、【トップガン】/【武士道】を持つカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\nカード名に「グラハム」を含むか【トップガン】/【武士道】を持つ自分のスピリット/ブレイヴが《零転醒》を発揮するとき、自分のカウントを0として扱う。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB16-071-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "nameIncludes": "グラハム"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "keyword": "topGun"
+                  },
+                  {
+                    "keyword": "bushido"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-071-e2",
+        "kind": "treatCountAsZeroForRebirth",
+        "levels": [
+          2
+        ],
+        "zeroRebirthOnly": true,
+        "includeBrave": true,
+        "filter": {
+          "anyOf": [
+            {
+              "nameContains": "グラハム"
+            },
+            {
+              "keyword": [
+                "topGun",
+                "bushido"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-072",
+    "name": "オルガ・イツカ",
+    "type": "nexus",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "創界神",
+      "鉄華団"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔鉄華団/テイワズ〕〔鉄華団/テイワズ＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、ボイドからコア1個をこのネクサスに置ける。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、ボイドからコア1個をこのネクサスに置く。\n【神技：4】\nLv1･Lv2『お互いのアタックステップ開始時』\n〔このネクサスのコア4個をボイドに置く〕自分のトラッシュにある系統：「鉄華団」を持つカード1枚を、コストを支払わずに召喚する。\nこの効果で《神託》は発揮されない。\n【神域】\nLv2\nフラッシュ『自分のアタックステップ』\nターンに1回、自分のデッキを上から3枚破棄することで、自分はデッキから1枚ドローし、このターンの間、相手は効果でアタックステップを終了できない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "family": [
+            "鉄華団",
+            "テイワズ"
+          ]
+        },
+        {
+          "cardType": "brave",
+          "family": [
+            "鉄華団",
+            "テイワズ"
+          ]
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB16-072-e1",
+        "kind": "step",
+        "ability": "skill",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "grandwalkerCores",
+            "count": 4
+          },
+          "then": {
+            "type": "moveCards",
+            "from": "trash",
+            "dest": "summon",
+            "pay": "free",
+            "count": 1,
+            "skipOracle": true,
+            "pick": {
+              "cardType": [
+                "spirit",
+                "brave"
+              ],
+              "family": "鉄華団"
+            }
+          }
+        }
+      },
+      {
+        "id": "CB16-072-e2",
+        "kind": "activated",
+        "ability": "domain",
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "levels": [
+          2
+        ],
+        "oncePerTurn": true,
+        "action": {
+          "type": "pay",
+          "cost": {
+            "type": "discard",
+            "from": "deck",
+            "side": "own",
+            "count": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "draw",
+                "count": 1
+              },
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "attackStepEndPrevented",
+                      "byEffectOf": "opponent"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-073",
+    "name": "ギルバート・デュランダル",
+    "type": "nexus",
+    "colors": [
+      "white"
+    ],
+    "cost": 3,
+    "reduction": [
+      "white",
+      "white"
+    ],
+    "family": [
+      "創界神",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 6,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "このネクサスは創界神ネクサス対象の効果しか受けない。\nこのネクサスには神託と創界神ネクサス対象の効果でしかコアを置けず、そのコアは創界神ネクサス対象の効果しか受けず移動できない。\n《神託》〔白＆「インパルス」/「コアスプレンダー」/「ザク」、FAITH〕〔FAITH＆ブレイヴ〕\n◆対象の自分のスピリット/ブレイヴを召喚/煌臨したとき、このネクサスにコア+1できる。\n◆このネクサスを配置したとき、同じカード名の自分の創界神ネクサスがなければ、自分のデッキの上から3枚をトラッシュに置ける。\nその中の対象カード1枚につき、このネクサスにコア+1する。\n【神域】\nLv1･Lv2『自分のアタックステップ終了時』\nこのネクサスのコア3個をボイドに置くことで、ステップ終了後に追加でコアステップかドローステップかリフレッシュステップを1回だけ行う。\n【神域】\nLv2\n相手のスピリットすべてをLv1として扱い、相手のアルティメットすべてをLv3として扱う。\nこの効果は相手の効果では防げない。",
+    "nexusKind": "grandwalker",
+    "coreLimit": null,
+    "oracle": {
+      "targets": [
+        {
+          "cardType": "spirit",
+          "color": "white",
+          "nameIncludes": [
+            "インパルス",
+            "コアスプレンダー",
+            "ザク"
+          ]
+        },
+        {
+          "cardType": "spirit",
+          "family": "FAITH"
+        },
+        {
+          "cardType": "brave",
+          "family": "FAITH"
+        }
+      ],
+      "limit": null
+    },
+    "effects": [
+      {
+        "id": "CB16-073-e1",
+        "kind": "extraStepAfterAttackStep",
+        "ability": "domain",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "noTurnLimit": true,
+        "perInstance": true,
+        "stepChoices": [
+          "core",
+          "draw",
+          "refresh"
+        ],
+        "cost": {
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "own",
+            "self": true
+          },
+          "count": 3,
+          "share": "one",
+          "to": "void"
+        }
+      },
+      {
+        "id": "CB16-073-e2a",
+        "kind": "levelAs",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "opponentSpiritsAll",
+        "kinds": [
+          "spirit"
+        ],
+        "treatAs": 1,
+        "pierce": {
+          "stoppedOnlyBy": []
+        }
+      },
+      {
+        "id": "CB16-073-e2b",
+        "kind": "levelAs",
+        "ability": "domain",
+        "levels": [
+          2
+        ],
+        "target": "opponentSpiritsAll",
+        "kinds": [
+          "ultimate"
+        ],
+        "treatAs": 3,
+        "pierce": {
+          "stoppedOnlyBy": []
+        }
+      }
+    ]
+  }
+]

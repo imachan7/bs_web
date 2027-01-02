@@ -1,0 +1,2008 @@
+[
+  {
+    "cardId": "CB17-001",
+    "name": "仮面ライダーバスター 玄武神話",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n相手のネクサス1つを破壊し、破壊したとき、自分はデッキから1枚ドローする。\nLv2\nこのスピリットは相手の効果で、破壊されず、フィールドから手札/デッキに戻らない。",
+    "effects": [
+      {
+        "id": "CB17-001-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "nexus": "only",
+          "count": 1,
+          "drawPerDestroyed": 1
+        }
+      },
+      {
+        "id": "CB17-001-e2a",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "against": "destroy",
+        "by": "opponent"
+      },
+      {
+        "id": "CB17-001-e2b",
+        "kind": "immunityGrant",
+        "levels": [
+          2
+        ],
+        "target": "self",
+        "against": "bounce",
+        "toDeck": true
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-002",
+    "name": "仮面ライダーブレイズ ライオン戦記 ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 3,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「仮面ライダーブレイズ ライオン戦記」以外の系統：「剣使」/「剣刃」を持つカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\nBP5000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB17-002-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "family": [
+                  "剣使",
+                  "剣刃"
+                ],
+                "nameExcludes": "仮面ライダーブレイズ ライオン戦記"
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-002-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 5000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-003",
+    "name": "仮面ライダーウィザード＆ウィザードラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "導魔"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "yellow"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "このカードは、マジックカードとしても扱い、軽減シンボルは黄としても扱う。\nフラッシュ：(この効果は、フィールドにいる間、使用できない)\nシンボル2つ以上の相手のスピリット1体を破壊する。\nLv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名：「変身!! 仮面ライダーウィザード」1枚と、系統：「仮面」と「導魔」を持つスピリットカード1枚を手札に加える。\n残ったカードは破棄する。",
+    "effects": [
+      {
+        "id": "CB17-003-e1a",
+        "kind": "magicAs",
+        "levels": null
+      },
+      {
+        "id": "CB17-003-e1b",
+        "kind": "reductionAlsoColor",
+        "levels": null,
+        "scope": "self",
+        "colors": [
+          "yellow"
+        ],
+        "on": [
+          "summon",
+          "magic"
+        ]
+      },
+      {
+        "id": "CB17-003-e2",
+        "kind": "magic",
+        "timing": "flash",
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "minSymbols": 2
+          }
+        }
+      },
+      {
+        "id": "CB17-003-e3",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "name": "変身!! 仮面ライダーウィザード"
+                },
+                {
+                  "cardType": "spirit",
+                  "familyAll": [
+                    "仮面",
+                    "導魔"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-004",
+    "name": "仮面ライダースラッシュ ヘンゼルナッツとグレーテル",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにあるカード名：「仮面ライダースラッシュ ヘンゼルナッツとグレーテル」以外の系統：「剣使」/「剣刃」を持つカード1枚を手札に戻せる。\nLv2『このスピリットのアタック時』\n相手のスピリット1体を指定してアタックできる。\nまたは、BP7000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB17-004-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "family": [
+              "剣使",
+              "剣刃"
+            ],
+            "nameExcludes": "仮面ライダースラッシュ ヘンゼルナッツとグレーテル"
+          }
+        }
+      },
+      {
+        "id": "CB17-004-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のスピリット1体を指定してアタック",
+              "actions": [
+                {
+                  "type": "directAttack",
+                  "optional": true,
+                  "constraint": {
+                    "type": "canDirectAttack",
+                    "targetFilter": "any"
+                  }
+                }
+              ]
+            },
+            {
+              "label": "BP7000以下の相手のスピリット1体を破壊",
+              "actions": [
+                {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit"
+                    ],
+                    "maxBp": 7000
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-005",
+    "name": "仮面ライダーセイバー ブレイブドラゴン ［2］",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「セイバー」を含むカード1枚と、系統：「剣使」/「剣刃」を持つカード1枚を手札に加える。\n残ったカードは破棄する。\nLv2\nフラッシュ『このスピリットのアタック時』\nターンに1回、自分の手札にあるこのスピリットと合体可能な系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、このスピリットの『このスピリットの召喚時』効果を発揮できる。",
+    "effects": [
+      {
+        "id": "CB17-005-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "セイバー"
+                },
+                {
+                  "family": [
+                    "剣使",
+                    "剣刃"
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-005-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "condition": "selfAttacking",
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "bravesOnly": true,
+              "combinableWithSelf": true,
+              "familyFilter": "剣刃"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "lastSummonedCount",
+                    "atLeast": 1
+                  },
+                  {
+                    "count": "selfLevel",
+                    "atLeast": 2
+                  }
+                ]
+              },
+              "optional": true,
+              "then": {
+                "type": "fireOwnSummonTrigger"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-006",
+    "name": "仮面ライダー剣斬 猿飛忍者伝",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 4,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\nBP4000以下の相手のスピリット2体を破壊する。\nLv2『このスピリットのアタック時』\nターンに1回、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB17-006-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 2,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 4000
+          }
+        }
+      },
+      {
+        "id": "CB17-006-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-007",
+    "name": "仮面ライダーエスパーダ ランプドアランジーナ",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 5,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚/破壊時』\nターンに1回、自分の手札にある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、自分はデッキから1枚ドローする。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nBP12000以下の相手のスピリット1体を破壊する。",
+    "effects": [
+      {
+        "id": "CB17-007-e1a",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB17-007-e1",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "bravesOnly": true,
+                "familyFilter": "剣刃"
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastSummonedCount",
+                      "atLeast": 1
+                    },
+                    {
+                      "count": "selfLevel",
+                      "atLeast": 1
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB17-007-e1b",
+        "kind": "triggered",
+        "trigger": "onDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": true,
+        "action": {
+          "type": "if",
+          "oncePerTurn": "CB17-007-e1",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "bravesOnly": true,
+                "familyFilter": "剣刃"
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastSummonedCount",
+                      "atLeast": 1
+                    },
+                    {
+                      "count": "selfLevel",
+                      "atLeast": 1
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "draw",
+                  "count": 1
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB17-007-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "destroy",
+          "count": 1,
+          "filter": {
+            "kinds": [
+              "spirit"
+            ],
+            "maxBp": 12000
+          }
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-008",
+    "name": "仮面ライダーカリバー ジャアクドラゴン",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "自分のトラッシュに系統：「剣刃」を持つブレイヴカードがある間、セットしているこのカードは相手の効果を受けない。\n【バースト：自分のライフ減少後】\n相手の合体していないスピリット/アルティメット1体を破壊し、破壊したスピリット/アルティメットの効果を発揮させない。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nバトル終了時、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB17-008-e1",
+        "kind": "burstSetImmunity",
+        "from": "opponent",
+        "condition": {
+          "cardType": "brave",
+          "family": "剣刃"
+        }
+      },
+      {
+        "id": "CB17-008-e2",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit",
+                  "ultimate"
+                ],
+                "combined": false
+              },
+              "suppressOwnEffects": true
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "summon",
+              "from": "burst"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-008-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attack",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "reserve"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-009",
+    "name": "仮面ライダーセイバー ドラゴニックナイト",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "【バースト：相手による自分のスピリット破壊後】\nこのカードをコストを支払わずに召喚する。\nその後、自分の手札にある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、BP12000以下の相手のスピリット/アルティメット1体を破壊する。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\nこのスピリットのBP以下の相手のスピリット1体を破壊し、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB17-009-e1",
+        "kind": "burst",
+        "event": "ownSpiritDestroyed",
+        "byOpponentEffectOnly": true,
+        "action": {
+          "type": "summon",
+          "from": "burst",
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "summon",
+                "from": "hand",
+                "bravesOnly": true,
+                "familyFilter": "剣刃",
+                "declinable": true
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "if",
+                "cond": {
+                  "allOf": [
+                    {
+                      "count": "lastSummonedCount",
+                      "atLeast": 1
+                    },
+                    {
+                      "count": "selfLevel",
+                      "atLeast": 1
+                    }
+                  ]
+                },
+                "then": {
+                  "type": "destroy",
+                  "count": 1,
+                  "filter": {
+                    "kinds": [
+                      "spirit",
+                      "ultimate"
+                    ],
+                    "maxBp": 12000
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB17-009-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": "selfBp"
+              }
+            },
+            {
+              "type": "draw",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-010",
+    "name": "仮面ライダーファルシオン エターナルフェニックス",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 6,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\nターンに1回、自分の手札にある系統：「剣刃」を持つブレイヴカード1枚を、コストを支払わずに召喚できる。\nそうしたとき、相手のネクサス1つを破壊する。\nLv1･Lv2･Lv3\nこのスピリットは、相手によってフィールドを離れるとき、自分の[ソウルコア]をトラッシュに置くことで、手札に戻る。\nLv2･Lv3『このスピリットのアタック時』\nターンに1回、BP10000以下の相手のスピリット1体を破壊し、破壊したとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB17-010-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "summon",
+              "from": "hand",
+              "bravesOnly": true,
+              "familyFilter": "剣刃"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "allOf": [
+                  {
+                    "count": "lastSummonedCount",
+                    "atLeast": 1
+                  },
+                  {
+                    "count": "selfLevel",
+                    "atLeast": 1
+                  }
+                ]
+              },
+              "then": {
+                "type": "destroy",
+                "nexus": "only",
+                "count": 1
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-010-e2",
+        "kind": "reviveOnDestroy",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "scope": "self",
+        "when": {
+          "byOpponent": true
+        },
+        "alsoOnReturn": "leave",
+        "alsoOnVanishByOpponent": true,
+        "optional": true,
+        "cost": {
+          "action": {
+            "type": "moveSoulCore",
+            "to": "trash"
+          }
+        },
+        "revived": {
+          "toHand": true
+        }
+      },
+      {
+        "id": "CB17-010-e3",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "oncePerTurn": true,
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 10000
+              }
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDestroyedCount",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "refresh",
+                "target": "self"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-011",
+    "name": "仮面ライダーブレイズ キングライオン大戦記（ライオンモード）",
+    "type": "spirit",
+    "colors": [
+      "red"
+    ],
+    "cost": 7,
+    "reduction": [
+      "red",
+      "red",
+      "red",
+      "red"
+    ],
+    "family": [
+      "仮面",
+      "剣使"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 10000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 14000
+      }
+    ],
+    "symbol": [
+      "red"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットのアタック時』\n相手の合体しているブレイヴ1つを破壊する。\nこの効果発揮後、BP10000以下の相手のスピリット1体を破壊する。\n【合体中】Lv2･Lv3『このスピリットのアタック時』\n自分のデッキを上から2枚オープンできる。\nその中の系統：「剣使」/「剣刃」を持つカード1枚につき、相手のライフのコア1個をリザーブに置く。\nオープンしたカードは破棄する。",
+    "effects": [
+      {
+        "id": "CB17-011-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeOneOfAnyType",
+              "mode": "destroy",
+              "types": [
+                "combinedBrave"
+              ]
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "maxBp": 10000
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-011-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "whileCombined": true,
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "lifeCrush",
+              "count": 1,
+              "countCounter": {
+                "revealed": {
+                  "family": [
+                    "剣使",
+                    "剣刃"
+                  ]
+                }
+              },
+              "dest": "reserve"
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-012",
+    "name": "黄蘗蟹",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 2,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "動器",
+      "機獣"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "手元/トラッシュにあるこのカードは、手札に戻せない。\nフラッシュ：\n【アクセル：コスト6(3)】\n(この効果は手札から使用できる)\n自分のトラッシュに系統：「仮面」と「呪鬼」か、系統：「動器」と「機獣」を持つスピリットカードが合計3枚以上あるとき、このターンの間、コア3個以上の相手のスピリットのアタックでは、自分のライフは減らない。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2\n自分の手元のカードすべては相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB17-012-e1",
+        "kind": "selfCantReturnOrSwap",
+        "zones": [
+          "tegamoto",
+          "trash"
+        ],
+        "to": [
+          "hand"
+        ]
+      },
+      {
+        "id": "CB17-012-e2",
+        "kind": "handActivated",
+        "keyword": "accel",
+        "timing": "flash",
+        "cost": {
+          "pay": 6,
+          "reduction": [
+            "purple",
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "if",
+          "cond": {
+            "count": {
+              "ownTrashCards": {
+                "cardType": "spirit",
+                "anyOf": [
+                  {
+                    "familyAll": [
+                      "仮面",
+                      "呪鬼"
+                    ]
+                  },
+                  {
+                    "familyAll": [
+                      "動器",
+                      "機獣"
+                    ]
+                  }
+                ]
+              }
+            },
+            "atLeast": 3
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "timedEffect",
+                "duration": "turn",
+                "side": "own",
+                "content": [
+                  {
+                    "type": "playerRule",
+                    "rule": {
+                      "type": "lifeGuard",
+                      "from": "attack",
+                      "max": 0,
+                      "source": {
+                        "kinds": [
+                          "spirit"
+                        ],
+                        "minCores": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "redirectUsedMagic",
+                "to": "tegamoto"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB17-012-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "tegamotoImmuneForPid",
+          "scope": "all",
+          "uncountableByOpponent": false
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-013",
+    "name": "茜鷹",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "動器",
+      "機獣",
+      "爪鳥"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": true,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手元にあるこのカードは、自分のカード名：「変身!! 仮面ライダー響鬼」/系統：「仮面」と「呪鬼」を持つ自分のスピリットがいるとき、召喚できる。\nフラッシュ：\n【アクセル：コスト4(2)】\n(この効果は手札から使用できる)\n相手のスピリット1体のコア2個をリザーブに置く。\nこの効果発揮後、このカードはオープンして手元に置く。",
+    "effects": [
+      {
+        "id": "CB17-013-e1",
+        "kind": "flashSummonFromHand",
+        "levels": null,
+        "from": "tegamoto",
+        "payment": "normal",
+        "flashEffect": true,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "anyOf": [
+            {
+              "grandwalkers": {
+                "side": "own",
+                "name": "変身!! 仮面ライダー響鬼"
+              }
+            },
+            {
+              "count": {
+                "side": "own",
+                "spirits": {
+                  "familyAll": [
+                    "仮面",
+                    "呪鬼"
+                  ]
+                }
+              },
+              "atLeast": 1
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-013-e2",
+        "kind": "handActivated",
+        "keyword": "accel",
+        "timing": "flash",
+        "cost": {
+          "pay": 4,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "target": "one",
+              "count": 2,
+              "to": "reserve"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-014",
+    "name": "仮面ライダー雷 ［2］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "冥主"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 4,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "トラッシュにあるこのカードは、カード名に「滅」/「亡」/「迅」を含む自分のスピリットが召喚されたとき、手札に戻せる。\nこの効果はターンに1回しか使えない。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB17-014-e1",
+        "kind": "trashReturnOnNameSummoned",
+        "levels": null,
+        "on": [
+          "summoned"
+        ],
+        "nameIncludes": [
+          "滅",
+          "亡",
+          "迅"
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB17-014-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-015",
+    "name": "仮面ライダー響鬼",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中のカード名に「響鬼」を含むカード1枚と、系統：「動器」と「機獣」を持つスピリットカード1枚か、カード名：「甘味処「たちばな」」1枚を手札に加える。\n残ったカードは破棄する。\nLv2『このスピリットのアタック時』\n相手のスピリットのコア1個をリザーブに置き、コア1個になったとき破壊する。",
+    "effects": [
+      {
+        "id": "CB17-015-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "響鬼"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "cardType": "spirit",
+                      "familyAll": [
+                        "動器",
+                        "機獣"
+                      ]
+                    },
+                    {
+                      "name": "甘味処「たちばな」"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-015-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "target": "one",
+              "count": 1,
+              "to": "reserve",
+              "recordMovedTargets": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "lastTarget": true,
+                "cores": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-016",
+    "name": "鈍色蛇",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 3,
+    "reduction": [
+      "purple"
+    ],
+    "family": [
+      "動器",
+      "機獣",
+      "妖蛇"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 4000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "メイン【アクセル：コスト3(2)】\n(この効果は手札から使用できる)\n自分のデッキを上から2枚オープンする。\nその中の系統：「仮面」と「呪鬼」か、系統：「動器」と「機獣」を持つカード1枚を手札に加える。\n残ったカードはデッキの上か下だけに戻す。\nこの効果発揮後、このカードはオープンして手元に置く。\nLv1･Lv2『このスピリットの召喚時』\n手元から召喚していたとき、自分はデッキから1枚ドローする。",
+    "effects": [
+      {
+        "id": "CB17-016-e1",
+        "kind": "handActivated",
+        "keyword": "accel",
+        "timing": "main",
+        "cost": {
+          "pay": 3,
+          "reduction": [
+            "purple",
+            "purple"
+          ]
+        },
+        "asSpiritEffect": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 2
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "pick": {
+                "anyOf": [
+                  {
+                    "familyAll": [
+                      "仮面",
+                      "呪鬼"
+                    ]
+                  },
+                  {
+                    "familyAll": [
+                      "動器",
+                      "機獣"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "deckTopOrBottom",
+              "count": "all"
+            },
+            {
+              "type": "settleDerived"
+            },
+            {
+              "type": "redirectUsedMagic",
+              "to": "tegamoto"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-016-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "condition": {
+          "selfSummonedFrom": "tegamoto"
+        },
+        "action": {
+          "type": "draw",
+          "count": 1
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-017",
+    "name": "カザリ ［2］",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "冥主",
+      "仇敵"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 8000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2･Lv3『このスピリットの召喚時』\n相手のスピリット1体のコア1個をリザーブに置き、消滅したとき、このターンの間、このスピリットはブロックされない。\nLv3『このスピリットのアタック時』\nこのスピリットのアタックによって相手のライフを減らしたとき、相手のライフのコア1個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "CB17-017-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "target": "one",
+              "count": 1,
+              "to": "reserve"
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastEmptiedSpirits",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "timedEffect",
+                "duration": "turn",
+                "target": "self",
+                "content": [
+                  {
+                    "type": "unblockable"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB17-017-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritReducedLife",
+        "selfOnly": true,
+        "byAttackOnly": true,
+        "levels": [
+          3
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "action": {
+          "type": "lifeCrush",
+          "count": 1,
+          "dest": "trash"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB17-018",
+    "name": "仮面ライダー威吹鬼",
+    "type": "spirit",
+    "colors": [
+      "purple"
+    ],
+    "cost": 4,
+    "reduction": [
+      "purple",
+      "purple"
+    ],
+    "family": [
+      "仮面",
+      "呪鬼"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 5000
+      }
+    ],
+    "symbol": [
+      "purple"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のトラッシュにある系統：「仮面」と「呪鬼」か、系統：「動器」と「機獣」を持つスピリットカード1枚を手札に戻す。\nこの効果はターンに1回しか使えない。\nLv2\nフラッシュ『自分のアタックステップ』\nターンに1回、相手のスピリットのコア1個をリザーブに置き、コア1個になったとき破壊する。",
+    "effects": [
+      {
+        "id": "CB17-018-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "moveCards",
+          "from": "trash",
+          "dest": "hand",
+          "count": 1,
+          "pick": {
+            "cardType": "spirit",
+            "anyOf": [
+              {
+                "familyAll": [
+                  "仮面",
+                  "呪鬼"
+                ]
+              },
+              {
+                "familyAll": [
+                  "動器",
+                  "機獣"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB17-018-e2",
+        "kind": "activated",
+        "timing": "flash",
+        "levels": [
+          2
+        ],
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "own"
+        },
+        "oncePerTurn": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "removeCores",
+              "side": "opponent",
+              "from": [
+                "spirit"
+              ],
+              "target": "one",
+              "count": 1,
+              "to": "reserve",
+              "recordMovedTargets": true
+            },
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "kinds": [
+                  "spirit"
+                ],
+                "lastTarget": true,
+                "cores": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

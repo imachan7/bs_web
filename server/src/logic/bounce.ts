@@ -12,7 +12,7 @@ import { collectBounceLeaveRebirths } from "./rebirth"
 import { collectBounceLeaveKongenKaiki } from "./kongenKaiki"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
-import { effectSources, instKind, battlers } from "../../../shared/rules"
+import { effectSources, effectiveBp, instKind, battlers } from "../../../shared/rules"
 import { timedContentsOn } from "../../../shared/rules/constraints"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
 import { pushDeckBottomWithTegamotoOffer } from "./zones/deckBottomToTegamoto"
@@ -24,7 +24,7 @@ import { fireFieldEventTriggers, groupOnceUsed } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
-import { recordLeftCost } from "./record"
+import { recordLeftBp, recordLeftCost } from "./record"
 import { isTokenCard } from "../../../shared/cardDb"
 import { leaveField } from "./leaveField"
 import { returnCardsToDeckWithOrder, takeKourinOrigins } from "./keywords/kourin"
@@ -170,6 +170,7 @@ export function markBounce(state: GameState, ownerPid: PlayerId, inst: CardInsta
     const suppressLeave = bounceSuppressLeaveEffects || isOwnEffectsSuppressedByRemoval(state, ownerPid, inst, "return", undefined)
     inst.waiting = { kind: "return", event: inst.instanceId, to: dest, ...(bySpirit !== undefined ? { byOpponentSpirit: bySpirit } : {}), ...(srcPid !== undefined && srcPid !== ownerPid ? { byOpponent: true as const } : {}), ...(state.currentEffectSource?.burst === true && srcPid !== undefined && srcPid !== ownerPid ? { byOpponentBurst: true as const } : {}), ...(srcPid !== undefined ? { sourcePid: srcPid } : {}), ...(state.currentEffectSource?.type !== undefined ? { sourceType: state.currentEffectSource.type } : {}), ...(state.currentEffectSource?.extraSourceTypes !== undefined ? { extraSourceTypes: state.currentEffectSource.extraSourceTypes } : {}), ...(state.currentEffectSource?.instanceId !== undefined ? { sourceInstanceId: state.currentEffectSource.instanceId } : {}), ...(state.currentEffectSource?.cardId !== undefined ? { sourceCardId: state.currentEffectSource.cardId } : {}), ...(state.currentEffectSource?.effectDefId !== undefined ? { sourceEffectDefId: state.currentEffectSource.effectDefId } : {}), ...(bounceBraveCantRemain ? { braveCantRemain: true as const } : {}), ...(suppressLeave ? { suppressLeaveEffects: true as const } : {}), ...(negatedDuringMark ? { negatedDuringMark: true as const } : {}), ...(deferStay ? { stayDeferred: true as const, stayDeferredTo: to as "hand" | "deckTop" | "deckBottom" | "tegamoto" } : {}), ...(orderOpts?.coresToTrash !== undefined ? { coresToTrash: orderOpts.coresToTrash } : {}), ...(redirected ? { bounceRedirect: true as const, bounceOrderChooser: srcPid ?? ownerPid } : {}), ...(redirectThen !== undefined ? { redirectThen } : {}), ...(orderOpts?.orderAfterTriggers ? { orderAfterTriggers: true as const } : {}), ...(orderOpts?.orderChooser !== undefined ? { orderChooser: orderOpts.orderChooser } : {}), ...(orderOpts?.skipDeckOrderPick ? { skipDeckOrderPick: true as const } : {}) }
     recordLeftCost(state, inst.cardId, instBaseCost(inst))
+    if (instKind(inst) === "spirit" || instKind(inst) === "ultimate") recordLeftBp(state, inst.cardId, effectiveBp(state, ownerPid, inst))
     if (sourceName !== undefined) bounceSourceNames.set(inst.instanceId, sourceName)
     return true
 }
@@ -683,21 +684,50 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 continue
             }
             if (inst.faceDownCardId !== undefined) {
-                // F5253-41（BS53-CP01・Q8467）：待機状態の解決後、手札・手元・デッキに戻るときは破棄（トラッシュへ）
                 const kourinOrigins = takeKourinOrigins(inst)
+                const fdId = inst.faceDownCardId
                 if (pb.to === "excluded") {
-                    player.excludedCards.push(inst.faceDownCardId, ...kourinOrigins)
+                    player.excludedCards.push(fdId, ...kourinOrigins)
                     log(state, `${prefix}${player.name}の${name}はゲームから除外された。`)
                 } else if (pb.to === "burst") {
-                    player.burst = inst.faceDownCardId
+                    player.burst = fdId
                     player.burstSet = true
                     delete player.burstRevealedCardId
                     if (kourinOrigins.length > 0) {
                         putToTrash(state, pid, kourinOrigins)
                     }
                     log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
+                } else if (inst.faceDownReturnRules === true && pb.to !== "trash") {
+                    // C16A-16（CB16-036・Q14619・Q14621）：破棄されず、相手に見せず手札/デッキに戻る（手元は表向き）
+                    if (pb.to === "hand") {
+                        handAddedByPid[pid].push(fdId, ...kourinOrigins)
+                        log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
+                        emitEvent(state, {
+                            type: "returnToHand",
+                            pid,
+                            cardName: name,
+                            instanceId: inst.instanceId,
+                            ...(sourceName !== undefined ? { sourceName } : {}),
+                        })
+                    } else if (pb.to === "tegamoto") {
+                        player.tegamoto.push(fdId, ...kourinOrigins)
+                        log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
+                    } else {
+                        const top = pb.to === "deckTop"
+                        returnCardsToDeckWithOrder(state, pid, pb.sourcePid ?? pid, [fdId, ...kourinOrigins], top, pb.skipDeckOrderPick === true)
+                        log(state, `${prefix}${player.name}の${name}はデッキの一番${top ? "上" : "下"}に戻った。`)
+                        emitEvent(state, {
+                            type: "returnToDeck",
+                            pid,
+                            cardName: name,
+                            position: top ? "top" : "bottom",
+                            instanceId: inst.instanceId,
+                            ...(sourceName !== undefined ? { sourceName } : {}),
+                        })
+                    }
                 } else {
-                    const trashed = [inst.faceDownCardId, ...kourinOrigins]
+                    // F5253-41（BS53-CP01・Q8467）：待機状態の解決後、手札・手元・デッキに戻るときは破棄（トラッシュへ）
+                    const trashed = [fdId, ...kourinOrigins]
                     putToTrash(state, pid, trashed)
                     log(state, `${prefix}${player.name}の${name}は手札・手元・デッキに戻らず破棄され、トラッシュに置かれた。`)
                 }
@@ -801,7 +831,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         const added = handAddedByPid[pid]
         if (added.length > 0) {
-            const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId))
+            const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && (!isTokenCard(m.inst.cardId) || m.inst.faceDownReturnRules === true))
             const src = gained.find((m) => m.sourcePid !== undefined)
             addToHand(state, pid, added, {
                 gate: "checked",

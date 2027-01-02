@@ -13,6 +13,7 @@ import { noSummonTriggerByCost } from "../../../shared/rules/constraints"
 import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems } from "./handFreeSummon"
+import { collectTrashReturnOnEvent } from "./trashReturnOnEvent"
 import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
 import { attackLifeLostHandItems, countIncreasedHandItems, opponentHandAddedHandItems, opponentLifeLostHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
@@ -194,6 +195,8 @@ export function fireFieldEventTriggers(
         // event: "opponentSpiritDestroyed" 限定：破壊した側（発火する側）の効果による破壊か（バトル破壊では立たない。
         // removal.ts が DestroyContext から求める。destroyedByOwnEffect の sourceType 省略時の判定に使う。BS29-X08）
         byOwnEffect?: boolean
+        // event: "opponentSpiritDestroyed" 限定：【武士道】等のキーワードによる破壊（C16B-5・CB16-045）
+        byKeyword?: Keyword
         // event: "ownSpiritReducedLife" 限定：アタックによるライフ減少か（battleResolve のライフダメージの段だけが載せる。
         // byAttackOnly の判定に使う。効果による減少の発火点は載せない。BS29-X05）
         byAttack?: boolean
@@ -755,6 +758,7 @@ export function fireFieldEventTriggers(
                 }
             }
             if (effect.destroyedByOwn && (selfOverride === undefined || isVanishWaiting(selfOverride.inst) || !eventInfo?.byOpponentEffect)) continue
+            if (effect.byKeyword !== undefined && eventInfo?.byKeyword !== effect.byKeyword) continue
             if (effect.killerFilter !== undefined) {
                 if (selfOverride === undefined) continue
                 if (isVanishWaiting(selfOverride.inst) && !firesOnVanish(effect)) continue
@@ -762,6 +766,22 @@ export function fireFieldEventTriggers(
                 const rawKiller = findInstanceAnywhere(state, eventInfo.killerInstanceId)
                 const killer = rawKiller !== undefined ? selfHostOf(player, rawKiller) : undefined
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
+            }
+            if (effect.bySelfEffectOrBattle) {
+                const host = selfHostOf(player, inst)
+                const ownIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
+                if (event === "opponentSpiritDestroyed") {
+                    if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined || !ownIds.has(eventInfo.killerInstanceId)) continue
+                } else if (event === "anySpiritVanished" || event === "opponentSpiritVanished") {
+                    if (eventInfo?.sourceInstanceId === undefined || !ownIds.has(eventInfo.sourceInstanceId)) continue
+                } else {
+                    const msg = `想定外のイベントに対する bySelfEffectOrBattle: ${event}`
+                    if (process.env.NODE_ENV === "production") {
+                        log(state, msg)
+                        continue
+                    }
+                    throw new Error(msg)
+                }
             }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
@@ -1697,14 +1717,8 @@ export function fireQueuedHandGained(state: GameState): void {
     }
 }
 
-// フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
-// 通常の配置（setNexus.doSetNexus）・効果による配置（deployNexus）・破壊されたネクサスの復活の
-// いずれからも呼ぶ。ネクサスを1つ置くたびに1回発火する（「配置されるたび」）
-export function notifyNexusDeployed(state: GameState, ownerPid: PlayerId, inst?: CardInstance): void {
-    if (state.winner) return
-    const info = inst ? { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] } : undefined
-    fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, info, undefined, nexusDeployedHandItems(state, ownerPid, inst))
-}
+import { notifyNexusDeployed } from "./notifyNexusDeployed"
+export { notifyNexusDeployed }
 
 // ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
 //   ・fireSummonTrigger    … 置かれたネクサス自身の『このネクサスの配置時』（trigger:"onSummon"）
@@ -1805,6 +1819,7 @@ export function fireDeployColumn(state: GameState, ownerPid: PlayerId, inst: Car
     items.push(...oracle)
     if (state.winner) return
     const deployInfo = { nexusKind: getCard(inst.cardId).nexusKind ?? ("normal" as const), eventTargetIds: [inst.instanceId] }
+    collectTrashReturnOnEvent(state, { event: "ownNexusDeployed", pid: ownerPid, subject: inst }, items)
     fireFieldEventTriggers(state, ownerPid, "ownNexusDeployed", undefined, undefined, undefined, undefined, deployInfo, undefined, nexusDeployedHandItems(state, ownerPid, inst), undefined, undefined, items)
     resolveCollected(state, items)
 }

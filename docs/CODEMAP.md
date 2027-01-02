@@ -395,6 +395,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `cardSelfImmuneInZone`（fn）
 - `cardSelfCantReturnOrSwap`（fn）：F46-16（BS46-050）：お互いの効果でフィールド/トラッシュ/手元から、手札/デッキに戻らず、入れ替わらない。
 
+## shared/rules/cb16Constraints.ts
+
+- `opponentCantPayCostByEffect`（fn）：C16B-7（CB16-047 Lv1・Q14643〜Q14651・Q29457）：
+- `opponentHandCardUseExtraCost`（fn）：C16B-8（CB16-048 Lv2・Q14654・Q14655）：
+- `applySpiritStateBraveCostAs`（fn）：C16B-4（CB16-044 Lv1-2）：braveCostAs（includeSpiritState: true）をスピリット状態のブレイヴへ反映する
+
 ## shared/rules/coAttack.ts
 
 - `CoAttackRule`（型）
@@ -682,7 +688,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flashSummonPayableInstanceIds`（fn）：フラッシュ召喚時のフィールド支払い元制限。null＝制限なし、Set＝支払い元として使えるフィールド個体IDの集合（空集合＝リザーブ限定）
 - `flashSummonCostAs`（fn）：フラッシュ召喚（flashSummonFromHand）による総コスト置換（【雷神速】Q6287）。フラッシュ中のみ有効
 - `flashSummonFixedCost`（fn）：フラッシュ召喚（flashSummonFromHand）による固定コスト支払い（軽減不可。BS45-058）。フラッシュ中のみ有効
-- `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239）。フラッシュ中のみ有効
+- `flashSummonEntryIsReserveOnly`（fn）：flashSummonFromHand のエントリが payment:"reserveOnly" か（メインステップでのリザーブ限定判定をサーバーとUIで揃える）
+- `flashSummonOwnCost`（fn）：フラッシュ召喚（flashSummonFromHand）による独自コスト＋軽減支払い（【武力介入】Q1235〜Q1239・【トップガン】Q1409〜Q1415）。
 - `flashSummonFullReduction`（fn）：C15A-8（CB15-025）：フラッシュ召喚（flashSummonFromHand）による軽減シンボル全充足。フラッシュ中のみ有効
 - `flashSummonTrashExcludeCostMod`（fn）：F54C-10（BS54-X06・Q8556）：flashSummonFromHand の召喚時トラッシュ除外コスト軽減の仕様（フラッシュ中のみ有効）
 - `flashSummonTrashExcludeCandidates`（fn）：F54C-10：トラッシュから除外してコストを変えられる候補のインデックス一覧
@@ -707,7 +714,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `trashCoreToFieldCapacity`（fn）
 - `validateTrashCoreToFieldPay`（fn）：トラッシュの[ソウルコア]以外のコアをスピリット/創界神ネクサスに置く支払いの検証（Q8346〜Q8349）。
 - `trashCoreToFieldPrecheck`（fn）：F5253-29（BS53-029）：トラッシュコア払いの前提（方式・効果有効・混ぜ払い不可）をまとめて検査
-- `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】等）。フラッシュ中のみ有効
+- `flashSummonKeyword`（fn）：フラッシュ召喚（flashSummonFromHand）で使われているキーワード（【武力介入】・【トップガン】等）
 - `isFlashFreeSummon`（fn）：フラッシュ召喚（flashSummonFromHand payment:"free" / "freeExhaustOwnNexus"）による無償召喚か（BS35-033・CB13-…
 - `isFlashHandSummon`（fn）
 - `isSokuHandSummon`（fn）
@@ -1958,7 +1965,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `driveTurnStart`（fn）：ターン開始処理のステップ列を fromIndex から順に実行する。
 - `firstSegmentOf`（fn）：ステップを途中で終えたときに、どの区間から続けるか。
 - `EXTRA_STEP_OPTIONS`（const）
-- `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
+- `runExtraStep`（fn）：BS15-X04 Lv2・BSC23-024・BSC23-025・CB16-073：選んだステップを通常どおり丸ごと行う（そのステップの効果もすべて発揮する）
 - `extraStepKey`（fn）
 - `executeExtraStepCandidate`（fn）：選んだ1件の extraStepAfterAttackStep を確認または実行する
 - `continueExtraStepAfterAttack`（fn）
@@ -2146,6 +2153,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `magicFreeUseFromTrashCandidates`（fn）：トラッシュからコストを支払わずに使用できるマジックカードの候補（pay.ts の成立判定と共用）
 - `magicFreeUseFromTrashHandler`（const）
+- `returnUsedMagicToHandInternalHandler`（const）：C17A-9（CB17-045(A)・Q14769）：magicFreeUseFromTrash で発揮したカードを手札に戻す（入れ替え効果で場に出ていれば場から戻す）
 
 ## server/src/logic/actions/mill.ts
 
@@ -2633,6 +2641,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `detachBraveByOwnerChoice`（fn）：相手の効果で分離させられるとき、**コアの移動はブレイヴの持ち主が行う**（BRAVE.md §12.5.1）。
 - `separateBraveFromHost`（fn）：合体条件を外れた（上限を超えた）ブレイヴを host から外す。異魔神ブレイヴがもう1体とも合体していれば、
 - `separateBravesCantCombine`（fn）：下にカードがある相手スピリットの既合体の即時強制分離（Q5003〜Q5007）。
+- `ownBraveProtectedFromOpponent`（fn）：globalConstraint "ownBraveIndestructibleByOpponent"：持ち主側の発生源が、相手の効果による破壊から守っているか
 - `destroyCombinedBrave`（fn）：合体中のブレイヴ**だけ**を破壊する（BRAVE.md §6.5。2026-09-02 ユーザー確認）。
 - `destroyCombinedBraves`（fn）：1つの効果で破壊されるブレイヴは同時破壊（1つでも同じ手順。PENDING_STATE §3 C6〜C8。2026-11-16 ユーザー確認）。
 - `collectBraveDestroyItems`（fn）：合体中のブレイヴの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
@@ -3029,7 +3038,6 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `notifyOwnTrashCardPlaced`（fn）：自分のトラッシュにカードが置かれた出来事（C15A-10・CB15-017）。notifyTrashGained から呼ぶ
 - `fireQueuedHandReduced`（fn）：積まれた「手札が減った」出来事を出す。ガードは fireQueuedHandGained・破壊後バーストと同じ
 - `fireQueuedHandGained`（fn）：積まれた「手札が増えた」出来事を出す。ガードは破壊後バーストと同じ（選択待ち・ブレイヴの残す/残さない・
-- `notifyNexusDeployed`（fn）：フィールドイベント誘発「自分のフィールドにネクサスが配置されたとき」（BS04栄光の表彰台Lv2）。
 - `fireNexusDeployed`（fn）：ネクサスが「配置」されたときの発火をまとめたもの。通知は2種類あり別物:
 - `fireDeployColumn`（fn）：配置の誘発を発火する。onDeploy が null なら『配置時』効果は発揮しない（《神託》と「配置されたとき」は止まらない）。
 - `resolveCollected`（fn）：集めた列を解決する。効果の中なら、その効果の出口の列へ積む
@@ -3224,6 +3232,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TRASH_SUMMON_OPTION`（const）
 - `notifyOwnFieldMagicPlaced`（fn）：F31-13：自分のフィールドにタイプ（【歌】等）を持つマジックが置かれたとき、
 - `resolveHandFreeSummon`（fn）：破壊・召喚などで誘発した効果の列に並んだ「〜のとき召喚できる」1枚分。
+
+## server/src/logic/handFreeSummonTrashCost.ts
+
+- `payReturnOwnTrashToDeckBottom`（fn）
+- `resumeReturnOwnTrashToDeckBottom`（fn）
+- `payReturnOpponentSpiritToDeckBottom`（fn）
 
 ## server/src/logic/handGate.ts
 
@@ -3443,6 +3457,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `handSwapKeywordUsed`（fn）
 - `handSwapKeywordRemaining`（fn）
 - `handSwapOnEventItems`（fn）：宣言した自分のスピリットと入れ替えられる手札のカードを、同時発揮の1項目にまとめて返す。
+- `runKansouHandSwapWithField`（fn）
 - `resolveHandSwapOnEvent`（fn）
 - `resolveHandSwapOnEventHandler`（const）
 - `resolveKansouBeforeReturnHandler`（const）
@@ -3962,7 +3977,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/nexusZone.ts
 
 - `placeNexusOnField`（fn）
-- `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）
+- `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）。
+
+## server/src/logic/notifyNexusDeployed.ts
+
+- `notifyNexusDeployed`（fn）
 
 ## server/src/logic/oncePerGameKeyword.ts
 
@@ -4061,6 +4080,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `recordMoved`（fn）：scope は書く側が**開始時に控えた**枠を渡す（途中の誘発が recordScope を変えても自分の枠に書くため）
 - `recordLeftCost`（fn）：効果で場から移すスピリットの、待機状態に入ったときのコスト（「この効果で〜を戻したとき」の続きは待機中に解決するので、
 - `lastLeftCostOf`（fn）
+- `recordLeftBp`（fn）
+- `lastLeftBpOf`（fn）
 - `recordLeftCombined`（fn）
 - `lastLeftCombinedOf`（fn）
 - `lastMovedOf`（fn）
@@ -4688,6 +4709,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `returnAllDestroyedBravesToHand`（fn）
 - `ownBraveDestroyedByOpponentHandItems`（fn）：C13B-18（CB13-XX01 ユニコーンガンダム［覚醒］）：指定系統の自分のブレイヴが相手によって破壊されたとき、すべて手札に戻して召喚できる
 - `ownNexusDestroyedHandItems`（fn）：C15B-4（CB15-048）：自分のネクサスが破壊されたとき手札から召喚できる
+- `ownBraveOrNexusDestroyedByOpponentHandItems`（fn）：C16A-9（CB16-020-1）：onlyColor 1色の自分のブレイヴ/ネクサスが相手によって破壊されたとき、手札/手元から召喚できる。
 
 ## server/src/logic/trashFieldMagicReturn.ts
 
@@ -5314,7 +5336,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/handSummonBefore.ts
 
-- `HandSummonBefore`（型）：手札から誘発して召喚する効果（転醒編 F52B-4・16・21／F53B-5）の、召喚前に付く処理・条件。
+- `HandSummonBefore`（型）
 - `HandSummonBeforeResolved`（型）
 
 ## server/src/types/ifCond.ts
@@ -5388,7 +5410,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/types/payUpToCostTiersAction.ts
 
 - `PayUpToCostTier`（型）
-- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）：1〜maxCost までを支払うことで、支払ったコスト以上の段を上から順に同時発揮
+- `PayUpToCostTiersAction`（型）：C13B-16（CB13-X05 アルケーガンダム・Q14240〜Q14248）・C16B-9（CB16-049・Q14656〜Q14660）：1〜maxCost までを支払うこと…
 
 ## server/src/types/placeCoresAction.ts
 

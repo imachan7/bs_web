@@ -181,10 +181,13 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
     const takeCount = action.takeToHand > 0 && handGainDenial(state, { pid: owner, from: "deck", cause: "effect", srcColors: ctx.srcColors }) === null
         ? Math.min(action.takeToHand, count, capRem ?? Infinity)
         : 0
+    const matchesActionPick = (i: number): boolean =>
+        action.pick === undefined || matchesPick(player.deck[i]!, action.pick, undefined, ctx.sourceCardId, state, owner, self)
     const bottom = action.bottom ?? []
+    const autoTakeIndices = Array.from({ length: count }, (_, i) => i).filter(matchesActionPick).slice(0, takeCount)
     const taken = [
-        ...(action.taken ?? (state.interactiveTargets ? [] : Array.from({ length: takeCount }, (_, i) => i))),
-        ...(action.stage === "take" && chosenCardIndex !== undefined && chosenCardIndex < count && !action.taken?.includes(chosenCardIndex) ? [chosenCardIndex] : []),
+        ...(action.taken ?? (state.interactiveTargets ? [] : autoTakeIndices)),
+        ...(action.stage === "take" && chosenCardIndex !== undefined && chosenCardIndex < count && matchesActionPick(chosenCardIndex) && !action.taken?.includes(chosenCardIndex) ? [chosenCardIndex] : []),
     ]
     const remaining = Array.from({ length: count }, (_, i) => i).filter((i) => !bottom.includes(i) && !taken.includes(i))
     const ask = (prompt: string, indices: number[], optional: boolean, next: typeof action, orderPick = false): void => {
@@ -212,8 +215,13 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         player.deck.unshift(...topOrder.map((i) => top[i]!))
         // 見てから戻したカードは裏向き（オープンして戻すときと同じ扱い。Q5572）
         onDeckInsertAt(player, 0, topOrder.length)
-        // ログにはカード名を出さない（両者が読むため）
-        log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${taken.length > 0 ? `${taken.length}枚を手札に加え、` : ""}${bottomOrder.length}枚をデッキの下に置いた。`)
+        // ログには見せて加えたカードだけ名前を出す（見せずに戻したカードは秘密のまま。Q14544）
+        if (action.revealToTake === true && taken.length > 0) {
+            const shown = taken.map((i) => getCard(top[i]!).name).join("・")
+            log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${shown}を相手に見せて手札に加え、${bottomOrder.length}枚をデッキの下に置いた。`)
+        } else {
+            log(state, `${player.name}は${sourceName}でデッキの上${count}枚を見て、${taken.length > 0 ? `${taken.length}枚を手札に加え、` : ""}${bottomOrder.length}枚をデッキの下に置いた。`)
+        }
         if (taken.length === 0) return
         addToHand(state, owner, taken.map((i) => top[i]!), { gate: "checked", recordEffectGain: true })
     }
@@ -221,9 +229,17 @@ const peekOwnDeckTopHandler: ActionHandler<"peekOwnDeckTop"> = (ctx, action) => 
         finish(remaining)
         return
     }
-    if (taken.length < takeCount) {
-        ask(`${sourceName}：デッキの上${count}枚を見ています。手札に加えるカードを選んでください`, remaining, false, { ...action, stage: "take", taken })
-        return
+    // revealToTake:true で相手に見せずに戻す選択（stage:"take" でスキップ）をした場合は、手札加算を打ち切って下/上選択へ進む（Q14544）
+    const skippedRevealTake = action.revealToTake === true && action.stage === "take" && chosenCardIndex === undefined
+    if (!skippedRevealTake && action.stage !== "bottom" && action.stage !== "top" && taken.length < takeCount) {
+        const takeCandidates = remaining.filter(matchesActionPick)
+        if (takeCandidates.length > 0) {
+            const prompt = action.revealToTake === true
+                ? `${sourceName}：デッキの上${count}枚を見ています。相手に見せて手札に加えるカードを選んでください（選ばなければ見せずに戻します）`
+                : `${sourceName}：デッキの上${count}枚を見ています。手札に加えるカードを選んでください`
+            ask(prompt, takeCandidates, action.revealToTake === true, { ...action, stage: "take", taken })
+            return
+        }
     }
     if (remaining.length === 0) {
         finish([])

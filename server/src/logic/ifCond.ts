@@ -9,11 +9,11 @@ import { normalizeFilter, SELF_REQUIRED } from "./actions/filter"
 import { matchesPick } from "./actions/revealAction"
 import { countEffectCounter, findSpiritAny } from "./EffectModules"
 import { findInstanceAnywhere, getCard } from "./GameState"
-import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
+import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftBpOf, lastLeftCombinedOf, lastLeftCostOf, lastMovedOf, lastMovedSoulCoreToTrashOf, lastRevealedAddedToHandOf, lastTargetsOf } from "./record"
 import { normalTrashOf } from "./soulCore"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, instFamilies, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast, spiritHasKeyword } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -75,6 +75,8 @@ export function ifCondMet(
           ? ownAllBattlersHaveFamily(state, owner, cond.ownAllBattlersHaveFamily)
           : "ownAllHaveFamily" in cond
           ? ownAllHaveFamily(state, owner, cond.ownAllHaveFamily)
+          : "ownAllHaveKeyword" in cond
+          ? state.players[owner].field.spirits.length > 0 && state.players[owner].field.spirits.every((sp) => cond.ownAllHaveKeyword.some((k) => spiritHasKeyword(state, owner, sp, k)))
           : "ownFieldSymbolsOnly" in cond
           ? ownFieldSymbolsOnly(state, owner, cond.ownFieldSymbolsOnly)
           : "ownTeamAtLeast" in cond
@@ -99,6 +101,8 @@ export function ifCondMet(
           ? ownAllSpiritsHaveFamily(state, owner, cond.ownAllSpiritsHaveFamily, cond.costIn)
           : "ownAllNexusesHaveFamily" in cond
           ? ownAllNexusesHaveFamily(state, owner, cond.ownAllNexusesHaveFamily)
+          : "ownNexusHasFamily" in cond
+          ? referencedNexuses(state.players[owner]).some((n) => instFamilies(n).includes(cond.ownNexusHasFamily))
           : "ownSpiritDestroyedByBattleThisTurn" in cond
           ? state.ownSpiritDestroyedByBattleThisTurn?.[owner] === true
           : "ownSpiritDestroyedThisTurn" in cond
@@ -211,6 +215,11 @@ export function ifCondMet(
                 const t = findSpiritAny(state, id)
                 return t !== null && matchesTarget(state, t.pid, t.inst, f, self?.instanceId)
             }))(normalizeFilter(ctx, { filter: cond.lastTargetMatches }))
+          : "lastLeftBpAtLeast" in cond
+          ? lastMovedOf(state).some((id) => {
+                const bp = lastLeftBpOf(state, id)
+                return bp !== undefined && bp >= cond.lastLeftBpAtLeast
+            })
           : "lastTargetGrandwalker" in cond
           ? (() => {
                 const ids = new Set(lastTargetsOf(state))

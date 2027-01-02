@@ -92,6 +92,34 @@ function selfCoreTollCheck(board: Board, actorPid: PlayerId, inst: CardInstance,
             }
         }
     }
+    // C16B-17（CB16-075）：期間つきプレイヤールール attackOrBlockRequiresSelfCoreToll（Q26358・Q26359）
+    const kind = instKind(inst) === "ultimate" ? "ultimate" : "spirit"
+    for (const r of board.timedEffects) {
+        if (r.target.kind !== "player" || r.target.pid !== actorPid) continue
+        for (const c of r.content) {
+            if (c.type !== "playerRule" || c.rule.type !== "attackOrBlockRequiresSelfCoreToll") continue
+            if (c.rule.kinds !== undefined && !c.rule.kinds.includes(kind)) continue
+            if (isTenshin(inst)) {
+                return { count: 0, voidCount: 0, blocked: true }
+            }
+            const reaches = continuousEffectReaches(board, actorPid, inst, {
+                pid: r.ownerPid,
+                type: r.sourceType,
+                colors: r.sourceColors,
+                instanceId: r.sourceInstanceId,
+                cardId: r.sourceCardId,
+            })
+            if (!reaches) {
+                if (c.rule.blockIfImmune === true) return { count: 0, voidCount: 0, blocked: true }
+                continue
+            }
+            const n = c.rule.count ?? 1
+            if (c.rule.forbidIfVanish === true && inst.cores - (count + voidCount + n) <= 0) {
+                return { count: 0, voidCount: 0, blocked: true }
+            }
+            count += n
+        }
+    }
     return { count, voidCount, blocked: false }
 }
 export const attackSelfCoreTollCheck = (board: Board, attackerPid: PlayerId, inst: CardInstance): { count: number; voidCount: number; blocked: boolean } => selfCoreTollCheck(board, attackerPid, inst, "attack")

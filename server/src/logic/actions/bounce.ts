@@ -101,6 +101,7 @@ export function returnToDeckTopCandidateCountForPay(
 ): number {
     const opp = opponentOf(owner)
     const filter = (action.filter ?? {}) as unknown as ResolvedTargetFilter
+    if ("target" in action && action.target === "self") return selfInstanceId !== undefined ? 1 : 0
     if ("nexus" in action && action.nexus === "only") {
         if (!pierces(action.pierce, null) && hasNexusEffectImmunity(state, owner, srcType, state.currentEffectSource?.extraSourceTypes, state.currentEffectSource?.burst)) return 0
         const side: PlayerId[] = "anySide" in action && action.anySide ? uniquePids(opp, owner) : ["side" in action && action.side === "own" ? owner : opp]
@@ -1370,7 +1371,9 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         // anySide は自分側に耐性を挟まない。chooserIsTarget（BS07ブリシンガメンの首飾り）は戻される側が選び、解決は発生源の持ち主の効果
         const own = action.side === "own"
         const wantHighestCores = poolFilter?.highestCores === true
-        const basePoolFilter: ResolvedTargetFilter = wantHighestCores && poolFilter !== undefined ? (({ highestCores: _hc, ...rest }) => rest)(poolFilter) : (poolFilter ?? {})
+        const wantLowestCores = poolFilter?.lowestCores === true
+        const basePoolFilter: ResolvedTargetFilter =
+            (wantHighestCores || wantLowestCores) && poolFilter !== undefined ? (({ highestCores: _hc, lowestCores: _lc, ...rest }) => rest)(poolFilter) : (poolFilter ?? {})
         const baseFilterOk = (pid: PlayerId, s: CardInstance) =>
             s.instanceId !== excludedId &&
             action.excludeIds?.includes(s.instanceId) !== true &&
@@ -1385,6 +1388,10 @@ function returnToDeck(ctx: ActionCtx, action: DeckReturnAction, position: "top" 
         if (wantHighestCores && pool.length > 0) {
             const maxCores = Math.max(...pool.map((s) => s.cores))
             pool = pool.filter((s) => s.cores === maxCores)
+        }
+        if (wantLowestCores && pool.length > 0) {
+            const minCores = Math.min(...pool.map((s) => s.cores))
+            pool = pool.filter((s) => s.cores === minCores)
         }
         if (action.to === "deckBottom" && action.alsoFrom === "tegamoto") {
             returnFromTegamotoOrField(ctx, action, pool)
@@ -1829,6 +1836,9 @@ const returnToDeckTopOrBottomHandler = (
         if (chosenOption !== undefined) {
             dests.push(chosenOption === "デッキの上に戻す" ? "deckTop" : "deckBottom")
         }
+    } else if (action.target === "self") { // CB16-024-2：発生源自身をデッキの上か下に戻す（コスト用。耐性は見ない）
+        if (self === null) return
+        ids = [self.instanceId]; dests = []
     } else {
         const rawCount =
             action.countCounter !== undefined

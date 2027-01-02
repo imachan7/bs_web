@@ -4,14 +4,16 @@
 // 支払いは既存の pay を通す。裏返し本体は flip.ts の flipCard に任せる。
 import { noteLedger } from "./zoneLedger"
 import { registerTrashGainNotifier } from "./zones/trash"
-import type { CardData, CardInstance, EffectAction, GameState, OptionCard, PlayerId, RebirthCores, RebirthDef, RebirthOptionInfo, RebirthPay, RebirthWhen } from "../type"
+import type { CardData, CardInstance, EffectAction, GameState, OptionCard, PlayerId, RebirthCores, RebirthDef, RebirthOptionInfo, RebirthPay, RebirthWhen, TargetFilter } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./actions/types"
 import {
     battlers,
     cardNameIs,
     checkAuraCondition,
+    effectSources,
     instColors,
+    instFamilies,
     instEffectsSuppressed,
     instKind,
     instanceSymbolCount,
@@ -19,11 +21,12 @@ import {
     minLevelCores,
     rokutenSymbolColorCount,
 } from "../../../shared/rules"
+import { noteCoverage } from "../../../shared/coverage"
 import { matchesPick } from "./actions/revealAction"
 import { notifyOwnTrashCardPlaced } from "./fieldEventTriggers"
 import { coreGainBlocked, takeCoreGainAllowance } from "./coreGainCap"
 import { checkVoidCoreGainToDrawDirect, parseVoidCoreDrawOption, VOID_CORE_OPTION_CORE, voidCoreDrawOptionLabel } from "./voidCoreGainToDraw"
-import { effectStoppedFor } from "../../../shared/rules/effectStop"
+import { effectStoppedFor, entryActive } from "../../../shared/rules/effectStop"
 import { coreRemovalAllowed } from "../../../shared/rules/coreGate"
 import { nexusInstances, nexusKindRules } from "../../../shared/rules/grandwalker"
 import { isNexusFlipBlocked } from "../../../shared/rules/rebirthBan"
@@ -60,12 +63,12 @@ const DECLINE_OWN_CORE = "コアを置かない"
 
 function findFieldInstance(state: GameState, pid: PlayerId, instanceId: string): CardInstance | undefined {
     const player = state.players[pid]
-    return [...battlers(player), ...nexusInstances(player)].find((inst) => inst.instanceId === instanceId)
+    return [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)].find((inst) => inst.instanceId === instanceId)
 }
 
 function allFieldInstances(state: GameState, pid: PlayerId): CardInstance[] {
     const player = state.players[pid]
-    return [...battlers(player), ...nexusInstances(player)]
+    return [...battlers(player), ...player.field.combinedBraves, ...nexusInstances(player)]
 }
 
 // RebirthPay を既存の pay アクションの cost へ直す。支払いが要らないときは null
@@ -82,6 +85,8 @@ function rebirthPayCost(state: GameState, pid: PlayerId, pay: RebirthPay | null)
             return { type: "lifeCrush", count: 1, dest: "trash" }
         case "discardOwnHand":
             return { type: "moveCards", from: "hand", dest: "trash", count: pay.count, pick: pay.pick }
+        case "destroySpirit":
+            return { type: "destroy", count: 1, anySide: pay.anySide, filter: { ...(pay.filter as unknown as TargetFilter), excludeSelf: pay.excludeSelf } }
         default: {
             const _never: never = pay
             throw new Error(`想定外の RebirthPay: ${JSON.stringify(_never)}`)
@@ -101,6 +106,27 @@ function canPayRebirth(state: GameState, pid: PlayerId, inst: CardInstance, pay:
     return unpayablePayReason(state, pid, payAction, getCard(inst.cardId), inst) === null
 }
 
+// C16A-2（CB16-004・CB16-016）：指定の自分のスピリットが《零転醒》を発揮するとき、自分のカウントを0として扱う。
+// BS54-TX01 の「カウントを6として扱う」が発揮中でも、こちらが優先される（Q14547・Q14567）
+function effectiveCountForRebirth(state: GameState, pid: PlayerId, inst: CardInstance, rebirth: RebirthDef): number {
+    const instType = getCard(inst.cardId).type
+    const isCombinedBrave = state.players[pid].field.combinedBraves.includes(inst)
+    for (const source of effectSources(state, pid)) {
+        const level = currentLevel(source).level
+        for (const effect of getCard(source.cardId).effects) {
+            if (effect.kind !== "treatCountAsZeroForRebirth") continue
+            if (effect.zeroRebirthOnly === true && rebirth.name !== "零転醒") continue
+            if (instType !== "spirit" && instType !== "brave") continue
+            if (isCombinedBrave && effect.includeBrave !== true) continue
+            if (!entryActive(state, pid, source, effect, level)) continue
+            if (!matchesTarget(state, pid, inst, effect.filter, source.instanceId)) continue
+            noteCoverage(effect, "treatCountAsZeroForRebirth")
+            return 0
+        }
+    }
+    return countOf(state, pid)
+}
+
 function isRebirthBasicEligible(
     state: GameState,
     pid: PlayerId,
@@ -111,7 +137,7 @@ function isRebirthBasicEligible(
     const card = getCard(inst.cardId)
     if (card.face !== "front") return false
     if (isNexusFlipBlocked(state, pid, inst)) return false
-    if (countOf(state, pid) > rebirth.countMax) return false
+    if (effectiveCountForRebirth(state, pid, inst, rebirth) > rebirth.countMax) return false
     // 消滅待機中はすでにコアが0なので、消滅直前のLv（levelAtVanish）で判定する（removal.ts と同じ）
     const level =
         leaveKind === "vanish" && inst.waiting?.kind === "vanish" && inst.waiting.levelAtVanish !== undefined
@@ -265,6 +291,8 @@ function payDescription(state: GameState, pid: PlayerId, pay: RebirthPay | null)
             return `トラッシュのカード${pay.count}枚を除外`
         case "discardOwnHand":
             return `手札のカード${pay.count}枚を破棄`
+        case "destroySpirit":
+            return `このスピリット以外の条件に合うスピリット1体を破壊`
         case "opponentLifeIfSymbolColors":
             return rokutenSymbolColorCount(state, pid) >= pay.minColors
                 ? `相手のライフのコア1個をトラッシュへ（${pay.minColors}色以上）`
@@ -994,11 +1022,16 @@ export function notifyOwnCoresReached(state: GameState, pid: PlayerId, inst: Car
 function flashRebirthWhenMatches(state: GameState, pid: PlayerId, when: Extract<RebirthWhen, { on: "flashTiming" }>): boolean {
     if (when.turn === "own" && state.turnPlayer !== pid) return false
     if (when.condition !== null) {
-        const minSym = when.condition.anyFieldSpiritMinSymbols
-        const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
-            (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
-        )
-        if (!hasMatch) return false
+        if ("ownNexusHasFamily" in when.condition) {
+            const family = when.condition.ownNexusHasFamily
+            if (!nexusInstances(state.players[pid]).some((n) => !isWaiting(n) && instFamilies(n).includes(family))) return false
+        } else {
+            const minSym = when.condition.anyFieldSpiritMinSymbols
+            const hasMatch = [...state.players.p1.field.spirits, ...state.players.p2.field.spirits].some(
+                (s) => !isWaiting(s) && instanceSymbolCount(s) >= minSym,
+            )
+            if (!hasMatch) return false
+        }
     }
     return true
 }

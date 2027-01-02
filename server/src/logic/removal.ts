@@ -51,7 +51,7 @@ import type { CapturedBlockerGone } from "./battleOutcomeTriggers"
 import { collectTosshinTriggers } from "./keywords/tosshin"
 import { collectDestroyWhileBlockingTriggers } from "./destroyWhileBlocking"
 import { awakenVanishHandItems, matchesLeftFieldHandCard } from "./handFreeSummon"
-import { anySpiritDestroyedHandItems, leftByOpponentHandItems, ownBraveDestroyedByOpponentHandItems, ownDestroyedByOpponentHandItems } from "./tenseiHandSummon"
+import { anySpiritDestroyedHandItems, leftByOpponentHandItems, ownBraveDestroyedByOpponentHandItems, ownBraveOrNexusDestroyedByOpponentHandItems, ownDestroyedByOpponentHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveCollectedTriggers, resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentVanishedByOwnEffectHandItems, resolveSoulCoreTrashedHandItems } from "./summonOnOpponentAction"
 import type { BattleWinner } from "./battleOutcomeTriggers"
@@ -721,6 +721,7 @@ function destroyExtraItems(state: GameState, entry: DestroyEntry): FieldEventExt
         extraItems.push(...ownDestroyedByOpponentHandItems(state, ownerPid, inst, inst.waiting?.event ?? inst.instanceId, inst.instanceId))
         if (instKind(inst) === "brave") {
             extraItems.push(...ownBraveDestroyedByOpponentHandItems(state, ownerPid, [inst], inst.waiting?.event ?? inst.instanceId))
+            extraItems.push(...ownBraveOrNexusDestroyedByOpponentHandItems(state, ownerPid, [inst], inst.waiting?.event ?? inst.instanceId, inst.instanceId))
         }
     }
     if (cause === "destroy" && instKind(inst) === "spirit") {
@@ -860,6 +861,9 @@ function collectAnySpiritVanished(
             vanishedByOpponent: vanish.vanishedByOpponent,
             families: grantedFamilies(state, ownerPid, inst),
             costs: instAllCosts(inst),
+            ...(inst.waiting?.kind === "vanish" && inst.waiting.coreRemoval?.sourceInstanceId !== undefined
+                ? { sourceInstanceId: inst.waiting.coreRemoval.sourceInstanceId }
+                : {}),
         }, [inst], undefined, undefined, true, items, skipVanishGuard ? true : undefined)
     }
     collectTrashReturnOnEvent(state, { event: "opponentSpiritVanished", pid: opponentOf(ownerPid), subject: inst }, items)
@@ -961,6 +965,11 @@ function collectDestroyTriggers(
     const dctx = destroyContextOf(inst)
     const vanishWaiting = inst.waiting?.kind === "vanish" ? inst.waiting : undefined
     const ownEffect = !byBattle && dctx?.bpCompare === undefined && dctx?.sourcePid !== undefined && dctx.sourcePid !== ownerPid ? dctx : undefined
+    // 消滅（alsoOnVanish）でも自分のコア除去効果による消滅なら destroyedByOwnEffect・発生源系統を判定できるよう渡す
+    const vanishOwnEffect = !byBattle && vanishWaiting?.coreRemoval !== undefined && vanishWaiting.coreRemoval.actorPid !== ownerPid ? vanishWaiting.coreRemoval : undefined
+    const effectiveOwnSrcType = ownEffect?.sourceType ?? vanishOwnEffect?.srcType
+    const effectiveOwnExtraSrcTypes = ownEffect?.extraSourceTypes ?? vanishOwnEffect?.extraSourceTypes
+    const effectiveOwnUsedVia = ownEffect?.usedVia ?? vanishOwnEffect?.usedVia
     // 消滅（alsoOnVanish）の killer も効果の発生源個体から引数（eventInfo）で渡す（フィールドの個体だけ。アクセル・チェンジ・マジックは sourceInstanceId が無い＝Q29491）
     const killerPid = byBattle ? dctx?.battleOpponent?.pid : (dctx?.sourcePid ?? vanishWaiting?.coreRemoval?.actorPid)
     const killerInstanceId = byBattle ? dctx?.battleOpponent?.instanceId : (dctx?.sourceInstanceId ?? vanishWaiting?.coreRemoval?.sourceInstanceId)
@@ -972,16 +981,17 @@ function collectDestroyTriggers(
     fireFieldEventTriggers(state, opponentOf(ownerPid), "opponentSpiritDestroyed", { pid: ownerPid, inst }, colors, undefined, undefined, {
         byBattle,
         byBpCompare: dctx?.bpCompare === true,
+        ...(dctx?.byKeyword !== undefined ? { byKeyword: dctx.byKeyword } : {}),
         bySpiritEffect,
         byOpponentEffect,
-        ...(ownEffect !== undefined ? { byOwnEffect: true as const } : {}),
+        ...(ownEffect !== undefined || vanishOwnEffect !== undefined ? { byOwnEffect: true as const } : {}),
         ...(killerPid === opponentOf(ownerPid) && killerInstanceId !== undefined ? { killerPid, killerInstanceId } : {}),
         eventTargetIds: [inst.instanceId],
         destroyedBp: effectiveBp(state, ownerPid, inst),
-        ...(ownEffect?.sourceType !== undefined ? { ownEffectSourceType: ownEffect.sourceType } : {}),
-        ...(ownEffect?.extraSourceTypes !== undefined ? { ownEffectExtraSourceTypes: ownEffect.extraSourceTypes } : {}),
-        ...(ownEffect?.usedVia !== undefined ? { ownEffectUsedVia: ownEffect.usedVia } : {}),
-        ...ownEffectSourceInfo(ownEffect),
+        ...(effectiveOwnSrcType !== undefined ? { ownEffectSourceType: effectiveOwnSrcType } : {}),
+        ...(effectiveOwnExtraSrcTypes !== undefined ? { ownEffectExtraSourceTypes: effectiveOwnExtraSrcTypes } : {}),
+        ...(effectiveOwnUsedVia !== undefined ? { ownEffectUsedVia: effectiveOwnUsedVia } : {}),
+        ...ownEffectSourceInfo(ownEffect ?? vanishOwnEffect),
         ...(state.destroyGroup ? { destroyedGroupIds: [...state.destroyGroup.memberIds] } : {}),
         families,
         costs: instAllCosts(inst),
@@ -1462,7 +1472,7 @@ export function commitPendingDestruction(
     let soulTrashed = false
     let soulToReserve = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state))
+        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state, ownerPid, "spirit"))
         if (soulToTrash) {
             soulTrashed = moveSoulCore(player, { zone: "trash" }, inst)
         } else {
@@ -1492,7 +1502,7 @@ export function commitPendingDestruction(
             ? "reserve"
             : redirect === "void"
               ? "void"
-              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state)
+              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state, ownerPid, "spirit")
                 ? "trash"
                 : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み

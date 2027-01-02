@@ -80,6 +80,7 @@
 | `server/src/logic/actions/exhaustRefresh.ts` | 4 |
 | `server/src/logic/actions/filter.ts` | 1 |
 | `server/src/logic/actions/grant.ts` | 7 |
+| `server/src/logic/actions/moveCards.ts` | 1 |
 | `server/src/logic/actions/moveCardsCandidates.ts` | 1 |
 | `server/src/logic/actions/pay.ts` | 5 |
 | `server/src/logic/actions/placeCores.ts` | 10 |
@@ -950,6 +951,12 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `nexusDeployLifeTollResumeHandler` | `const inst = state.players[owner].field.nexuses.find((n) => n.instanceId === action.instanceId)` | 発生源・個体を探す | `nexusInstances` |
+
+### server/src/logic/actions/moveCards.ts
+
+| 関数 | 式（置き換える前） | 分け | どうしたか |
+| :-- | :-- | :-- | :-- |
+| `summonFromMoveCards` | `p.field.nexuses.reduce((sum, n) => sum + n.cores, 0)` | コア | 足さない |
 
 ### server/src/logic/actions/moveCardsCandidates.ts
 

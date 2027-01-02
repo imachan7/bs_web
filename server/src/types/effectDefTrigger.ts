@@ -40,6 +40,9 @@ export type EffectDefTrigger =
           kind: "extraStepAfterAttackStep" // 既定はターン1回・断れない。アタックステップが無いターンは発揮しない
           levels: number[]
           fixedStep?: "draw" | "refresh" | "refreshAndAttack" // あれば選択待ちを出さず指定ステップを固定で行う（refreshAndAttack＝リフレッシュ→追加アタック）
+          stepChoices?: ("core" | "draw" | "refresh" | "main")[] // C16B-15（CB16-073）：選べるステップの一覧（省略時はドロー/リフレッシュ/メイン）
+          cost?: EffectAction // C16B-15（CB16-073）：追加ステップを行うために支払うコスト（創界神コア3個ボイド送り等）
+          perInstance?: true // C16B-15（CB16-073・Q23889）：同名複数あっても個体ごとに1回ずつ発揮できる（同じステップは1回のみ）
           condition?:
               | { ownFieldStrictlyOnlyColor: Color }
               | { ownFieldHasNames: string[] }
@@ -127,13 +130,15 @@ export type EffectDefTrigger =
           heading?: "attack" | "block" | "attackOrBlock" // 印刷された見出し（『このスピリットのアタック時』等）。結果連動型（onBattleWin 等）にだけ書く。onAttack／onBlock は trigger から導く（shared/rules/effectHeading.ts。#505）
           fromHandOnly?: true // trigger:"onDeploy" 限定。手札から配置されたときのみ
           burstSummonOnly?: true // バースト効果の解決中の召喚のみ（バーストで自身を召喚した場合を含む）
-          alsoOnSwapFrom?: ("hand" | "trash")[] // trigger:"onSummon" 限定。このスピリットが指定の置き場（手札/トラッシュ）から入れ替わって場に出たときにも、同じ効果を派生効果として発揮する（F1012-10・CB10-025・CB10-031）。召喚ではないので召喚反応・召喚制限・召喚時封じには掛からない
+          alsoOnSwapFrom?: ("hand" | "trash")[] // trigger:"onSummon" または "onAttack" 限定。このスピリットが指定の置き場（手札/トラッシュ）から入れ替わって場に出たときにも、同じ効果を派生効果として発揮する（F1012-10・CB10-025・CB10-031／C16A-15・CB16-034）。召喚ではないので召喚反応・召喚制限・召喚時封じには掛からない
+          alsoOnKansouSwapOut?: true // trigger:"onSummon" 限定。C16A-15（CB16-031・Q14602・Q14604・Q14605）：【換装】の入れ替え対象にこのスピリットを指定したとき、手札に戻る前に『このスピリットの召喚時』効果として任意で割り込み発揮できる（召喚時バースト反応あり・召喚時封じで止まる）
           turn?: "own" | "opponent" // 発生源の持ち主基準
           condition?:
               | { opponentNexusColorsAtLeast: number } // 色数は重複除く
               | { ownSpiritMatches: ResolvedTargetFilter } // 自分のスピリットのうち絞り込みに合うものが1体以上いる（発生源自身も数える。AuraCondition.ownSpiritMatches と同じ判定）
               | { anySideSpiritMatches: ResolvedTargetFilter } // 自分か相手のフィールドのいずれかに絞り込みに合うものが1体以上いる（ownSpiritMatches の両陣営版。CP14-X01R）
               | { ownFieldHasColorNexus: Color } // 自分のフィールド
+              | { ownNexusHasFamily: string } // C16A-9（CB16-020-3）：系統を持つ自分のネクサス（創界神ネクサス含む Q14573）があるとき
               | { grandwalkers: GrandwalkerPick } // 条件に合う創界神ネクサスがある（matchingGrandwalkers）
               | { selfNotOwnOracleTarget: true } // 自分の創界神ネクサスの《神託》対象ではない（G47-11・BS47-052・Q7610）
               | { targetSameLevelAsSelf: true } // onBlocked 用
@@ -209,7 +214,7 @@ export type EffectDefTrigger =
           summonSourceTypes?: CardType[] // opponentSummonEffectResolved 限定：発揮した『召喚時』効果の発生源の種別（F26。省略時はスピリット／ブレイヴ。BS32-070 はスピリット／アルティメット）
           alsoOnKourin?: true // opponentSummonEffectResolved 限定：『このスピリットの召喚/煌臨時』発揮後（BS44 S3。省略時は『召喚時』のみ反応）
           subjectSide?: "own" | "opponent" // fieldEvent の同名軸と同じ意味
-          subjectKinds?: ("spirit" | "ultimate")[] // 事象の主体の種別。省略はスピリットだけ（TargetFilter.kinds と同じ読み方）
+          subjectKinds?: ("spirit" | "ultimate" | "brave")[] // 事象の主体の種別。省略はスピリットだけ（TargetFilter.kinds と同じ読み方）
           byOpponentEffectOnly?: true // 条件文が相手起因のバースト限定（ownSpiritDestroyed「相手による〜破壊後」／opponentHandAdded「相手の効果によって相手の手札が増えた後」。文面との対応は validate-cards が検査する）
           alsoOnVanishByOpponent?: true // ownSpiritDestroyed＋byOpponentEffectOnly 限定。「相手による自分のスピリット消滅/破壊後」：相手によって消滅したときも発動する（BSC15-005。消滅の事実と相手起因は破壊後バーストの列が info.vanishedByOpponentEffect で運ぶ。通常の破壊バーストは消滅では発動しない）
           destroyedColorFilter?: Color // ownSpiritDestroyed 限定
@@ -398,8 +403,10 @@ export type EffectDefTrigger =
           destroyedByOwn?: true // opponentSpiritDestroyed 限定。自分のスピリット/アルティメットとのバトル、または自分の効果による破壊だけ（相手自身の効果・コスト・消滅は除く）
           killerFilter?: ResolvedTargetFilter // opponentSpiritDestroyed 限定。破壊・消滅させた自分のフィールド個体（バトル＝battleOpponent、効果＝sourceInstanceId、消滅＝alsoOnVanish 時のみ coreRemoval.sourceInstanceId。アクセル・チェンジ・マジックなど場外の発生源は不成立＝Q29491）を matchesTarget で絞る（F3・F1012-14/33）
           recheckKillerAtResolve?: true // F55B-10（BS55-068・Q25732）：killerFilter を解決直前にも再確認する。破壊した自分のスピリットが《転醒》等で条件から外れたら不発にする
+          bySelfEffectOrBattle?: true // C16A-10（CB16-022(B)-3・Q14583）：opponentSpiritDestroyed（alsoOnVanish 併用で消滅も）／anySpiritVanished 限定。発生源自身（合体中はホスト・合体中ブレイヴ）の効果またはバトルで相手のスピリットを消滅/破壊したときだけ
           killerIsSelf?: true // opponentSpiritDestroyed／ownSpiritDestroyed 限定。破壊した自分の個体が発生源個体そのもの（合体中はホスト・合体中ブレイヴのいずれか）のときだけ（消滅・バトルによる破壊は除く。BS34-CP07-3・BSC24-010-2。ownSpiritDestroyed では eventInfo.sourceInstanceId と突合する）
           bySelfCombinedBraveWhileCombinedEffect?: true // opponentSpiritDestroyed／opponentSpiritVanished 限定。発生源（合体中のブレイヴならホスト）に合体しているブレイヴの【合体時】効果（異魔神の【右合体時】/【左合体時】含む）で相手スピリットを消滅/破壊したときだけ（バトル破壊・ホスト自身の効果・他のカードの効果は除く。SD34-008 Q16808）
+          byKeyword?: Keyword // C16B-5（CB16-045 Lv2）：opponentSpiritDestroyed 限定。指定キーワード（"bushido"等）による破壊のみ
           destroyedMaxBp?: number // opponentSpiritDestroyed 限定。破壊直前の実効BP
           byBattleOnly?: true // ownSpiritDestroyed 限定
           attackerOnly?: true // ownSpiritDestroyed 限定
@@ -409,7 +416,7 @@ export type EffectDefTrigger =
           // opponentLifeLost は eventInfo.lifeLossCause.kind === "attack" で区別する（BS39-019。#1895）
           // event:"opponentSpiritBpReachedZero"。BP0 になった個体が、そのターンにまだ BP0 になっていなかったときだけ（個体ごと。oncePerTurn は発生源ごとなので別）
           firstZeroOfSpiritThisTurn?: true
-          duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled で使う）
+          duringSelfAttack?: true // 発生源自身（合体中のブレイヴならホスト）が今のバトルのアタッカーのときだけ（opponentSpiritDestroyed・opponentSpiritBpReachedZero・opponentDeckMilled・anySpiritVanished（C16A-10・CB16-021-3）で使う）
           selfOnly?: true // ownSpiritDestroyed | ownSpiritExhausted | ownSpiritReducedLife | anySpiritAttacked | soulCorePlaced | ownKeywordActivated（イベントの主体が発生源自身のときだけ。SD36-X02）
           soutenBraveIsSelf?: true // ownSoutenCombined 限定。このブレイヴ自身が【装填】で合体したときだけ発揮する（selfOnly はホストを比べるためブレイヴ個体同士で比べる。BSC30-018-e3）
           exhaustedBy?: "kyoshu" // ownNexusExhausted 限定。【強襲】のコストとしての疲労だけ（pay が exhaust に viaKyoshu を付けて運ぶ）
@@ -803,7 +810,9 @@ export type EffectDefTrigger =
               | { event: "opponentSpiritVanished" }
               | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
               | { event: "ownMagicUsed"; magicPick: CardPick } // C15B-11（CB15-068）：自分が指定条件のマジックカードを使用したとき
+              | { event: "ownNexusDeployed"; subject: ResolvedTargetFilter }
           optional: true
+          uniqueByName?: true // C16B-16（CB16-075・079）：同名カードは1回の出来事につき1枚まで
           oncePerTurn: true
           onceScope: "name"
       }
@@ -817,7 +826,9 @@ export type EffectDefTrigger =
               | { event: "opponentSpiritVanished" }
               | { event: "opponentSummoned"; subject: ResolvedTargetFilter }
               | { event: "ownMagicUsed"; magicPick: CardPick } // C15B-11：自分が指定条件のマジックカードを使用したとき
+              | { event: "ownNexusDeployed"; subject: ResolvedTargetFilter }
           optional: true
+          uniqueByName?: true // C16B-16（CB16-075・079）：同名カードは1回の出来事につき1枚まで
           oncePerTurn?: never
           onceScope?: never
       }
@@ -906,6 +917,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[] // 無ければ ["spirit"]（既存の挙動）
           cost?: ResolvedTargetFilter["cost"] // あれば召喚された個体のコストで見る（BSC21-011-1）
           optional?: true // 「手札に戻ることができる」（BS39-050 時魔神。Q20609）
+          uniqueByName?: true // C16B-16（CB16-074）：同名カードは1回の出来事につき1枚まで
           oncePerTurn?: never
           onceScope?: never
       }
@@ -914,7 +926,7 @@ export type EffectDefTrigger =
           kind: "trashReturnOnNameSummoned"
           levels: null
           on: ("summoned" | "kourin")[]
-          nameIncludes: string // カード名の部分一致（「カード名に「〜」を含む」）。nameIs と同時指定不可
+          nameIncludes: string | string[] // カード名の部分一致（「カード名に「〜」を含む」）。配列は OR。nameIs と同時指定不可
           nameIs?: never
           family?: FamilyFilter
           team?: string
@@ -922,6 +934,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
+          uniqueByName?: true // C16B-16（CB16-074）：同名カードは1回の出来事につき1枚まで
           oncePerTurn?: never
           onceScope?: never
       }
@@ -939,6 +952,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
+          uniqueByName?: true
           oncePerTurn: true
           onceScope: "name"
       }
@@ -947,7 +961,7 @@ export type EffectDefTrigger =
           kind: "trashReturnOnNameSummoned"
           levels: null
           on: ("summoned" | "kourin")[]
-          nameIncludes: string
+          nameIncludes: string | string[]
           nameIs?: never
           family?: FamilyFilter
           team?: string
@@ -955,6 +969,7 @@ export type EffectDefTrigger =
           kinds?: ("spirit" | "ultimate")[]
           cost?: ResolvedTargetFilter["cost"]
           optional?: true
+          uniqueByName?: true
           oncePerTurn: true
           onceScope: "name"
       }

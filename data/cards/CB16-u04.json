@@ -1,0 +1,1285 @@
+[
+  {
+    "cardId": "CB16-031",
+    "name": "ソードインパルスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "【バースト：自分のライフ減少後】\n系統：「ザフト」を持つ自分のスピリット/ネクサスがあるとき、ボイドからコア1個を自分のライフに置く。\nこの効果発揮後、このカードをコストを支払わずに召喚する。\nLv1･Lv2･Lv3『このスピリットの召喚時』\n本来のコストが5以下の相手のスピリット1体を手札に戻す。\nこの効果は、このスピリットを【換装】で入れ替えるときにも発揮できる。\nLv2･Lv3【VPS装甲：コスト5以下】\nこのスピリットは本来のコストが5以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB16-031-e1",
+        "kind": "burst",
+        "event": "ownLifeDamaged",
+        "action": {
+          "type": "if",
+          "cond": {
+            "anyOf": [
+              {
+                "count": {
+                  "ownSpirits": {
+                    "family": "ザフト"
+                  }
+                },
+                "atLeast": 1
+              },
+              {
+                "count": {
+                  "ownNexuses": {
+                    "family": "ザフト"
+                  }
+                },
+                "atLeast": 1
+              }
+            ]
+          },
+          "then": {
+            "type": "sequence",
+            "actions": [
+              {
+                "type": "placeCores",
+                "from": "void",
+                "to": "life",
+                "count": 1
+              },
+              {
+                "type": "settleDerived"
+              },
+              {
+                "type": "summon",
+                "from": "burst"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "CB16-031-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "alsoOnKansouSwapOut": true,
+        "action": {
+          "type": "return",
+          "to": "hand",
+          "count": 1,
+          "filter": {
+            "maxPrintedCost": 5
+          }
+        }
+      },
+      {
+        "id": "CB16-031-e3",
+        "kind": "keyword",
+        "keyword": "vpsArmor",
+        "sourceMaxCost": 5,
+        "levels": [
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-032",
+    "name": "フォースインパルスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【換装：シルエットシステム】『お互いのアタックステップ』\n手札にあるこのカードは、ボイドからコア1個をカード名に「インパルス」を含む自分のスピリットに置くことで、そのスピリットと同じ状態で入れ替える。\n【換装】はターンに1回しか使えない。\nLv2･Lv3【VPS装甲：コスト5以下】\nこのスピリットは本来のコストが5以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック時』\nブロックされたとき、このスピリットは回復する。",
+    "effects": [
+      {
+        "id": "CB16-032-e1",
+        "kind": "handSwapWithField",
+        "keyword": "kansou",
+        "levels": null,
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "targetFilter": {
+          "nameContains": "インパルス"
+        },
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        },
+        "cost": {
+          "voidOneToTarget": true
+        }
+      },
+      {
+        "id": "CB16-032-e2",
+        "kind": "keyword",
+        "keyword": "vpsArmor",
+        "sourceMaxCost": 5,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "CB16-032-e3",
+        "kind": "triggered",
+        "trigger": "onBlocked",
+        "eventTarget": "ignore",
+        "heading": "attack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "refresh",
+          "target": "self"
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-033",
+    "name": "フォースインパルスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "フラッシュ『お互いのアタックステップ』\n手札にあるこのカードは、系統：「ザフト」を持つ自分のネクサスがあるとき、召喚できる。\nそうしたとき、相手のバースト1つを破棄する。\nこの効果はターンに1回しか使えない。\nLv2【VPS装甲：コスト5以下】\nこのスピリットは本来のコストが5以下の相手の効果を受けない。\nLv2《零転醒：自分のカウント0》(転醒は同時に使えない)\nこのスピリットがアタック/ブロックしたとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB16-033-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "levels": null,
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "condition": {
+          "ownNexusHasFamily": "ザフト"
+        },
+        "payment": "normal",
+        "then": {
+          "type": "discard",
+          "side": "opponent",
+          "from": "burst",
+          "count": 1
+        },
+        "oncePerTurn": true,
+        "onceScope": "name"
+      },
+      {
+        "id": "CB16-033-e2",
+        "kind": "keyword",
+        "keyword": "vpsArmor",
+        "sourceMaxCost": 5,
+        "levels": [
+          2
+        ]
+      }
+    ],
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "selfAttacks",
+            "condition": null
+          },
+          {
+            "on": "selfBlocks"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ],
+    "face": "front",
+    "backFace": "CB16-033_B"
+  },
+  {
+    "cardId": "CB16-033_B",
+    "name": "ソードインパルスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 6,
+    "reduction": [],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 7000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 11000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2･Lv3『このスピリットの転醒時』\n相手のネクサス1つをデッキの下に戻す。\nまたは、このスピリットは回復する。\nLv2･Lv3【VPS装甲：コスト5以下】\nこのスピリットは本来のコストが5以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nターンに1回、このスピリットのBP以下の相手のスピリット1体をデッキの下に戻す。",
+    "effects": [
+      {
+        "id": "CB16-033_B-e1",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "相手のネクサス1つをデッキの下に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "deckBottom",
+                  "nexus": "only",
+                  "count": 1
+                }
+              ]
+            },
+            {
+              "label": "このスピリットは回復する",
+              "actions": [
+                {
+                  "type": "refresh",
+                  "target": "self"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-033_B-e2",
+        "kind": "keyword",
+        "keyword": "vpsArmor",
+        "sourceMaxCost": 5,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "CB16-033_B-e3a",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      },
+      {
+        "id": "CB16-033_B-e3b",
+        "kind": "triggered",
+        "trigger": "onBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "oncePerTurn": true,
+        "action": {
+          "type": "return",
+          "to": "deckBottom",
+          "count": 1,
+          "filter": {
+            "maxBp": "selfBp"
+          }
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB16-033",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB16-034",
+    "name": "ブラストインパルスガンダム",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "ザフト"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 5000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 7000
+      },
+      {
+        "level": 3,
+        "cores": 4,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "R",
+    "limited": false,
+    "effect": "フラッシュ【換装：シルエットシステム】『お互いのアタックステップ』\n手札にあるこのカードは、ボイドからコア1個をカード名に「インパルス」を含む自分のスピリットに置くことで、そのスピリットと同じ状態で入れ替える。\n【換装】はターンに1回しか使えない。\nLv1･Lv2･Lv3『このスピリットのアタック時』\nLv1/Lv2の相手のスピリット2体を手札に戻すか、疲労させる。\nこの効果は、このスピリットが手札から入れ替わったときにも発揮する。\nLv2･Lv3【VPS装甲：コスト5以下】\nこのスピリットは本来のコストが5以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB16-034-e1",
+        "kind": "handSwapWithField",
+        "keyword": "kansou",
+        "levels": null,
+        "timing": "flash",
+        "phaseTurn": {
+          "phase": "attack",
+          "turn": "both"
+        },
+        "targetFilter": {
+          "nameContains": "インパルス"
+        },
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        },
+        "cost": {
+          "voidOneToTarget": true
+        }
+      },
+      {
+        "id": "CB16-034-e2",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2,
+          3
+        ],
+        "optional": false,
+        "alsoOnSwapFrom": [
+          "hand"
+        ],
+        "action": {
+          "type": "chooseActionMode",
+          "modes": [
+            {
+              "label": "Lv1/Lv2の相手のスピリット2体を手札に戻す",
+              "actions": [
+                {
+                  "type": "return",
+                  "to": "hand",
+                  "count": 2,
+                  "filter": {
+                    "level": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "label": "Lv1/Lv2の相手のスピリット2体を疲労させる",
+              "actions": [
+                {
+                  "type": "exhaust",
+                  "count": 2,
+                  "filter": {
+                    "level": [
+                      1,
+                      2
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-034-e3",
+        "kind": "keyword",
+        "keyword": "vpsArmor",
+        "sourceMaxCost": 5,
+        "levels": [
+          2,
+          3
+        ]
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-035",
+    "name": "ストライクガンダムI.W.S.P.",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 8000
+      },
+      {
+        "level": 3,
+        "cores": 5,
+        "bp": 12000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "【換装：ストライカーパック】\n手札にあるこのカードは、カード名に「ストライクガンダム」を含む自分のスピリットがアタック/ブロックしたとき、そのスピリットと回復状態で入れ替えられる。\n【換装】はターンに1回しか使えない。\nLv2･Lv3【PS装甲：コスト4以下】\nこのスピリットはコスト4以下の相手の効果を受けない。\nLv2･Lv3『このスピリットのアタック/ブロック時』\nバトル終了時、相手のスピリット1体をデッキの下に戻し、戻したとき、このスピリットのコア2個をトラッシュに置く。",
+    "effects": [
+      {
+        "id": "CB16-035-e1",
+        "kind": "handSwapOnEvent",
+        "keyword": "kansou",
+        "levels": null,
+        "event": "ownSpiritAttackOrBlock",
+        "subjectFilter": {
+          "nameContains": "ストライクガンダム"
+        },
+        "posture": "refreshed",
+        "turnLimit": {
+          "scope": "playerByKeyword",
+          "keyword": "kansou"
+        }
+      },
+      {
+        "id": "CB16-035-e2",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "sourceMaxCost": 4,
+        "levels": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "CB16-035-e3",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          2,
+          3
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "return",
+              "to": "deckBottom",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {}
+              },
+              "then": {
+                "type": "removeCores",
+                "side": "own",
+                "from": [
+                  "spirit"
+                ],
+                "to": "trash",
+                "target": "self",
+                "count": 2
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-036",
+    "name": "ジャスティスガンダム［ファトゥム-00搭乗］",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 7,
+    "reduction": [
+      "white",
+      "white",
+      "white",
+      "white",
+      "white"
+    ],
+    "family": [
+      "MS",
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 6000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 9000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "M",
+    "limited": false,
+    "effect": "Lv1･Lv2【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。\nLv1･Lv2『お互いのアタックステップ開始時』\n自分の裏向きのスピリットがいないとき、自分のデッキの上から1枚を裏向きでフィールドに置き、リザーブのコア1個以上を置くことで、ゲーム終了時まで、そのカードを“【PS装甲：コスト7以下】を持つ、コスト5/系統：「オーブ」/<1>Lv1 BP10000/[白]”の白のスピリットにする。\n(その裏向きのスピリットは合体できず、お互いのエンドステップに手札に戻る)",
+    "effects": [
+      {
+        "id": "CB16-036-e1",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "sourceMaxCost": 7,
+        "levels": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "CB16-036-e2",
+        "kind": "step",
+        "step": "attack",
+        "turn": "both",
+        "levels": [
+          1,
+          2
+        ],
+        "action": {
+          "type": "placeDeckFaceDownAsSpirit",
+          "max": 1,
+          "profileCardId": "CB16-T001",
+          "coreFrom": "reserve",
+          "minCores": 1,
+          "requireNoFaceDownSpirit": true,
+          "cantCombine": true,
+          "returnToHandAtEachEndStep": true,
+          "faceDownReturnRules": true
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-037",
+    "name": "ティエレン高機動型",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 2,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットのアタック時』\n相手のデッキを上から1枚破棄し、それがコスト1/3/5/7のカードのとき、ボイドからコア1個をこのスピリットに置く。",
+    "effects": [
+      {
+        "id": "CB16-037-e1",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "discard",
+              "from": "deck",
+              "side": "opponent",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "last": {
+                  "costIn": [
+                    1,
+                    3,
+                    5,
+                    7
+                  ]
+                }
+              },
+              "then": {
+                "type": "placeCores",
+                "from": "void",
+                "to": "spirit",
+                "target": "self",
+                "count": 1
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-038",
+    "name": "ユニオンフラッグ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 2,
+    "reduction": [
+      "blue"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 2000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【トップガン：コスト1(1)】\n手札にあるこのカードは、ブレイヴ以外の自分のスピリットがいないとき、1(1)支払って召喚できる。\nLv1･Lv2『このスピリットのアタック/ブロック時』\nバトル終了時、自分はデッキから2枚ドローした後、手札1枚を破棄する。",
+    "effects": [
+      {
+        "id": "CB16-038-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "keyword": "topGun",
+        "levels": null,
+        "ownCost": {
+          "total": 1,
+          "reduction": [
+            "blue"
+          ]
+        },
+        "payment": "normal",
+        "noOwnNonBraveSpirits": true
+      },
+      {
+        "id": "CB16-038-e2",
+        "kind": "triggered",
+        "trigger": "onBattleEnd",
+        "heading": "attackOrBlock",
+        "eventTarget": "ignore",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 2
+            },
+            {
+              "type": "discard",
+              "side": "own",
+              "from": "hand",
+              "count": 1
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-039",
+    "name": "オーバーフラッグ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 3000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "フラッシュ【トップガン：コスト2(1)】\n手札にあるこのカードは、ブレイヴ以外の自分のスピリットがいないとき、2(1)支払って召喚できる。\nLv1･Lv2『このスピリットの召喚時』\n自分はデッキから1枚ドローできる。\nそうしたとき、自分は手札1枚を破棄するか、自分の手札にあるカード名に「フラッグ」を含むスピリットカード1枚を、コストを支払わずに召喚する。\nこの効果はターンに1回しか使えない。",
+    "effects": [
+      {
+        "id": "CB16-039-e1",
+        "kind": "flashSummonFromHand",
+        "flashEffect": true,
+        "keyword": "topGun",
+        "levels": null,
+        "ownCost": {
+          "total": 2,
+          "reduction": [
+            "blue"
+          ]
+        },
+        "payment": "normal",
+        "noOwnNonBraveSpirits": true
+      },
+      {
+        "id": "CB16-039-e2",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "oncePerTurn": true,
+        "onceScope": "name",
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "draw",
+              "count": 1
+            },
+            {
+              "type": "if",
+              "cond": {
+                "count": "lastDrawn",
+                "atLeast": 1
+              },
+              "then": {
+                "type": "chooseActionMode",
+                "modes": [
+                  {
+                    "label": "手札1枚を破棄する",
+                    "actions": [
+                      {
+                        "type": "discard",
+                        "side": "own",
+                        "from": "hand",
+                        "count": 1
+                      }
+                    ]
+                  },
+                  {
+                    "label": "手札の「フラッグ」スピリット1枚を無償召喚する",
+                    "actions": [
+                      {
+                        "type": "moveCards",
+                        "from": "hand",
+                        "dest": "summon",
+                        "pay": "free",
+                        "count": 1,
+                        "pick": {
+                          "cardType": "spirit",
+                          "nameIncludes": "フラッグ"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "viableOnly": true
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "cardId": "CB16-040",
+    "name": "リィアン",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 3,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "MA"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 1000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 3000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "Lv1･Lv2『このスピリットの召喚時』\n自分のデッキを上から3枚オープンできる。\nその中の系統：「CB」を持つ青1色のカード1枚と、カード名に「スローネ」/「トリニティ」を含むカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2《零転醒：自分のカウント0》(転醒は同時に使えない)\n相手のライフが減ったとき、このスピリットを裏返せる。",
+    "effects": [
+      {
+        "id": "CB16-040-e1",
+        "kind": "triggered",
+        "trigger": "onSummon",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 3
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "family": "CB",
+                  "onlyColor": [
+                    "blue"
+                  ]
+                },
+                {
+                  "nameIncludes": [
+                    "スローネ",
+                    "トリニティ"
+                  ]
+                }
+              ],
+              "picksOptional": true
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      }
+    ],
+    "rebirth": [
+      {
+        "name": "零転醒",
+        "levels": [
+          1,
+          2
+        ],
+        "countMax": 0,
+        "when": [
+          {
+            "on": "lifeReduced",
+            "side": "opponent"
+          }
+        ],
+        "cores": {
+          "type": "none"
+        },
+        "pay": null
+      }
+    ],
+    "face": "front",
+    "backFace": "CB16-040_B"
+  },
+  {
+    "cardId": "CB16-040_B",
+    "name": "ガンダムスローネドライ",
+    "type": "spirit",
+    "colors": [
+      "blue"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "MS"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 4000
+      },
+      {
+        "level": 2,
+        "cores": 3,
+        "bp": 6000
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "転醒R",
+    "limited": false,
+    "effect": "この面に裏返ったとき、フィールドに残り、カウントしない。\nLv1･Lv2『このスピリットの転醒/アタック時』\nこのスピリットのコスト以下の相手のスピリット1体と、系統：「母艦」/「クルー」を持つ相手のネクサス1つを破壊する。\nLv2『自分のアタックステップ』\nカード名に「スローネ」を含む自分のスピリットのアタックによって相手のライフを減らしたとき、自分のトラッシュにあるカード名に「スローネ」/「トリニティ」を含むカード2枚につき、相手のライフのコア1個をリザーブに置く。",
+    "effects": [
+      {
+        "id": "CB16-040_B-e1a",
+        "kind": "triggered",
+        "trigger": "onFlip",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCostAsSelf": true
+              }
+            },
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1,
+              "filter": {
+                "family": [
+                  "母艦",
+                  "クルー"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-040_B-e1b",
+        "kind": "triggered",
+        "trigger": "onAttack",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": false,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "destroy",
+              "count": 1,
+              "filter": {
+                "maxCostAsSelf": true
+              }
+            },
+            {
+              "type": "destroy",
+              "nexus": "only",
+              "count": 1,
+              "filter": {
+                "family": [
+                  "母艦",
+                  "クルー"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB16-040_B-e2",
+        "kind": "fieldEvent",
+        "event": "ownSpiritDealtLife",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "subjectFilter": {
+          "nameContains": "スローネ"
+        },
+        "action": {
+          "type": "lifeCrush",
+          "count": 0,
+          "countCounter": {
+            "div": [
+              {
+                "ownTrashCards": {
+                  "nameIncludes": [
+                    "スローネ",
+                    "トリニティ"
+                  ]
+                }
+              },
+              2
+            ]
+          },
+          "dest": "reserve"
+        }
+      }
+    ],
+    "face": "back",
+    "frontFace": "CB16-040",
+    "countOnFlip": 0
+  },
+  {
+    "cardId": "CB16-T001",
+    "name": "裏向きスピリット（オーブ）",
+    "type": "spirit",
+    "colors": [
+      "white"
+    ],
+    "cost": 5,
+    "reduction": [],
+    "family": [
+      "オーブ"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 1,
+        "bp": 10000
+      }
+    ],
+    "symbol": [
+      "white"
+    ],
+    "flash": false,
+    "rarity": "",
+    "limited": false,
+    "effect": "Lv1【PS装甲：コスト7以下】\nこのスピリットはコスト7以下の相手の効果を受けない。",
+    "effects": [
+      {
+        "id": "CB16-T001-e1",
+        "kind": "keyword",
+        "keyword": "psArmor",
+        "sourceMaxCost": 7,
+        "levels": [
+          1
+        ]
+      }
+    ]
+  }
+]

@@ -14,6 +14,7 @@ export type TrashReturnEvent =
     | { event: "opponentSpiritVanished"; pid: PlayerId; subject: CardInstance }
     | { event: "opponentSummoned"; pid: PlayerId; subject: CardInstance }
     | { event: "ownMagicUsed"; pid: PlayerId; magicCardId: string }
+    | { event: "ownNexusDeployed"; pid: PlayerId; subject: CardInstance }
 
 type TrashReturnOnEventDef = Extract<EffectDefTrigger, { kind: "trashReturnOnEvent" }>
 
@@ -32,6 +33,9 @@ function matchesEvent(state: GameState, ev: TrashReturnEvent, effect: TrashRetur
         case "ownMagicUsed":
             if (ev.event !== "ownMagicUsed") return false
             return matchesPick(ev.magicCardId, effect.on.magicPick, undefined, undefined, state, ev.pid)
+        case "ownNexusDeployed":
+            if (ev.event !== "ownNexusDeployed") return false
+            return instKind(ev.subject) === "nexus" && matchesTarget(state, ev.pid, ev.subject, effect.on.subject)
         default: {
             const _exhaustive: never = effect.on
             throw new Error(`想定外の trashReturnOnEvent.on: ${String(_exhaustive)}`)
@@ -43,6 +47,7 @@ export function collectTrashReturnOnEvent(state: GameState, ev: TrashReturnEvent
     const pid = ev.pid
     const player = state.players[pid]
     const seenOnce = new Set<string>()
+    const seenUnique = new Set<string>()
     player.trashCards.forEach((cardId, index) => {
         if (trashCardEffectsDisabled(state, cardId, pid)) return
         const card = getCard(cardId)
@@ -54,6 +59,10 @@ export function collectTrashReturnOnEvent(state: GameState, ev: TrashReturnEvent
             const nameKey = onceNameKey(cardId, onceEffectId)
             if (seenOnce.has(nameKey)) return
             seenOnce.add(nameKey)
+        } else if (hit.uniqueByName === true) {
+            const nameKey = onceNameKey(cardId, hit.id)
+            if (seenUnique.has(nameKey)) return
+            seenUnique.add(nameKey)
         }
         const action = {
             type: "trashReturnToHandInternal" as const,

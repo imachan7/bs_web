@@ -5,18 +5,21 @@ import { FROM_HAND } from "../../../../shared/rules/handCardTax"
 import { noteCoverage } from "../../../../shared/coverage"
 import { KEYWORD_REGISTRY } from "../../../../shared/keywords"
 import { currentLevel, handCardBanned, instColors, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
+import { noSummonTriggerByCost } from "../../../../shared/rules/constraints"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { handCardUseTaxDenial } from "../../../../shared/rules/handCardTax"
-import { canSwapWithFieldSpirit } from "../../../../shared/rules/handSwap"
+import { canSwapWithFieldSpirit, type HandSwapEffect } from "../../../../shared/rules/handSwap"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import type { CardInstance, EffectAction, EffectDef, GameState, Keyword, PlayerId } from "../../type"
 import type { ActionHandler } from "../actions/types"
 import type { CollectedTrigger } from "../blockDeclared"
+import { takeCoreGainAllowance } from "../coreGainCap"
 import { payHandCardUseTax } from "../effectTax"
 import { resolveAction } from "../EffectModules"
 import { getCard, log, pushSameEffectContinuation, suspend } from "../GameState"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { takeFromHand } from "../zones/hand"
+import { fireSummonTrigger } from "../triggers"
 
 export type HandSwapOnEventEffect = Extract<EffectDef, { kind: "handSwapOnEvent" }>
 export type HandSwapOnEventType = HandSwapOnEventEffect["event"]
@@ -124,12 +127,16 @@ export function handSwapOnEventItems(
 type OnKeywordReturnToHandEffect = Extract<EffectDef, { kind: "onKeywordReturnToHand" }>
 type TriggeredEffect = Extract<EffectDef, { kind: "triggered" }>
 
+type KansouBeforeReturn =
+    | { interruptKind: "onFlip"; interrupt: OnKeywordReturnToHandEffect; entries: TriggeredEffect[] }
+    | { interruptKind: "onSummon"; entries: TriggeredEffect[] }
+
 function activeKansouBeforeReturn(
     state: GameState,
     pid: PlayerId,
     target: CardInstance,
     keyword: Keyword | undefined,
-): { interrupt: OnKeywordReturnToHandEffect; onFlipEntries: TriggeredEffect[] } | null {
+): KansouBeforeReturn | null {
     if (keyword !== "kansou") return null
     const level = currentLevel(target).level
     const effects = getCard(target.cardId).effects
@@ -137,13 +144,53 @@ function activeKansouBeforeReturn(
         (e): e is OnKeywordReturnToHandEffect =>
             e.kind === "onKeywordReturnToHand" && e.keyword === keyword && entryActive(state, pid, target, e, level),
     )
-    if (!interrupt) return null
-    const onFlipEntries = effects.filter(
+    if (interrupt) {
+        const onFlipEntries = effects.filter(
+            (e): e is TriggeredEffect =>
+                e.kind === "triggered" && e.trigger === interrupt.fireOwnTrigger && entryActive(state, pid, target, e, level),
+        )
+        if (onFlipEntries.length > 0) return { interruptKind: "onFlip", interrupt, entries: onFlipEntries }
+    }
+    // C16A-15（CB16-031・Q14602・Q14604・Q14605）：【換装】で入れ替え対象に指定したとき、手札に戻る前に『このスピリットの召喚時』効果として割り込み発揮できる
+    const summonEntries = effects.filter(
         (e): e is TriggeredEffect =>
-            e.kind === "triggered" && e.trigger === interrupt.fireOwnTrigger && entryActive(state, pid, target, e, level),
+            e.kind === "triggered" &&
+            e.trigger === "onSummon" &&
+            e.alsoOnKansouSwapOut === true &&
+            entryActive(state, pid, target, e, level),
     )
-    if (onFlipEntries.length === 0) return null
-    return { interrupt, onFlipEntries }
+    if (summonEntries.length > 0) {
+        if (noSummonTriggerByCost(state, target, pid)) {
+            log(state, `${getCard(target.cardId).name}：召喚時効果は発揮されなかった。`)
+            return null
+        }
+        return { interruptKind: "onSummon", entries: summonEntries }
+    }
+    return null
+}
+
+function performHandSwapWithField(
+    state: GameState,
+    pid: PlayerId,
+    handIndex: number,
+    handCardId: string,
+    effect: HandSwapEffect,
+    target: CardInstance,
+): void {
+    const player = state.players[pid]
+    const idx = player.hand[handIndex] === handCardId ? handIndex : player.hand.indexOf(handCardId)
+    if (idx === -1) return
+    noteCoverage(effect, "handSwapWithField")
+
+    takeFromHand(state, pid, idx)
+    const { oldCardId } = swapCardWithFieldSpirit(state, pid, handCardId, target, "keep", "hand", "hand")
+    if (effect.turnLimit !== undefined) recordTurnLimitUse(state, pid, effect.turnLimit)
+
+    const kwText = effect.keyword !== undefined ? `【${KEYWORD_REGISTRY[effect.keyword].label}】で` : ""
+    log(
+        state,
+        `${player.name}は${kwText}手札の${getCard(handCardId).name}を${getCard(oldCardId).name}と入れ替え、${getCard(oldCardId).name}を手札に戻した。`,
+    )
 }
 
 function performHandSwapOnEvent(
@@ -178,6 +225,14 @@ function completeHandSwapOnEvent(
 ): void {
     const target = state.players[action.pid].field.spirits.find((s) => s.instanceId === action.targetInstanceId)
     if (!target) return
+    if (action.swapKind === "withField") {
+        const effect = getCard(action.handCardId).effects.find(
+            (e): e is HandSwapEffect => e.kind === "handSwapWithField" && e.id === action.handEffectId,
+        )
+        if (!effect) return
+        performHandSwapWithField(state, action.pid, action.handIndex ?? -1, action.handCardId, effect, target)
+        return
+    }
     const effect = getCard(action.handCardId).effects.find(
         (e): e is HandSwapOnEventEffect => e.kind === "handSwapOnEvent" && e.id === action.handEffectId,
     )
@@ -191,31 +246,40 @@ function fireKansouBeforeReturnAndSwap(
     target: CardInstance,
     handCardId: string,
     handEffectId: string,
-    onFlipEntry: TriggeredEffect,
+    before: KansouBeforeReturn,
+    swapKind: "onEvent" | "withField" = "onEvent",
+    handIndex?: number,
 ): void {
-    noteCoverage(onFlipEntry, "triggered")
-    log(state, `${getCard(target.cardId).name}は【換装】で手札に戻る前に転醒時効果を発揮した。`)
-    resolveAction(
-        state,
-        pid,
-        target,
-        onFlipEntry.action,
-        undefined,
-        instColors(target),
-        getCard(target.cardId).type,
-        undefined,
-        undefined,
-        target.cardId,
-        undefined,
-        undefined,
-        target.instanceId,
-    )
+    const entry = before.entries[0]!
+    if (before.interruptKind === "onSummon") {
+        log(state, `${getCard(target.cardId).name}は【換装】で手札に戻る前に召喚時効果を発揮した。`)
+        fireSummonTrigger(state, pid, target, false, [entry.id])
+    } else {
+        noteCoverage(entry, "triggered")
+        log(state, `${getCard(target.cardId).name}は【換装】で手札に戻る前に転醒時効果を発揮した。`)
+        resolveAction(
+            state,
+            pid,
+            target,
+            entry.action,
+            undefined,
+            instColors(target),
+            getCard(target.cardId).type,
+            undefined,
+            undefined,
+            target.cardId,
+            undefined,
+            undefined,
+            target.instanceId,
+        )
+    }
     const completeAction: Extract<EffectAction, { type: "completeHandSwapOnEvent" }> = {
         type: "completeHandSwapOnEvent",
         pid,
         targetInstanceId: target.instanceId,
         handCardId,
         handEffectId,
+        ...(swapKind === "withField" ? { swapKind: "withField", ...(handIndex !== undefined ? { handIndex } : {}) } : {}),
     }
     if (state.winner) return
     if (state.pendingChoice) {
@@ -223,6 +287,57 @@ function fireKansouBeforeReturnAndSwap(
         return
     }
     completeHandSwapOnEvent(state, completeAction)
+}
+
+export function runKansouHandSwapWithField(
+    state: GameState,
+    pid: PlayerId,
+    handIndex: number,
+    effect: HandSwapEffect,
+    target: CardInstance,
+): void {
+    const player = state.players[pid]
+    const handCardId = player.hand[handIndex]
+    if (handCardId === undefined) return
+    if (effect.cost?.voidOneToTarget === true) {
+        const taken = takeCoreGainAllowance(state, pid, "spirit", "void", "field", 1, getCard(handCardId).colors)
+        if (taken < 1) {
+            log(state, `${getCard(handCardId).name}：効果によりボイドからコアを置けなかったため入れ替えられない。`)
+            return
+        }
+        target.cores += 1
+        log(state, `${player.name}はボイドからコア1個を${getCard(target.cardId).name}に置いた。`)
+    }
+    const before = activeKansouBeforeReturn(state, pid, target, effect.keyword)
+    if (before !== null) {
+        if (before.interruptKind === "onFlip") noteCoverage(before.interrupt, "onKeywordReturnToHand")
+        const label = before.interruptKind === "onSummon" ? "召喚時効果" : "転醒時効果"
+        if (state.interactiveTargets) {
+            suspend(state, {
+                pid,
+                kind: "option",
+                prompt: `${getCard(target.cardId).name}：手札に戻る前に${label}を発揮しますか？`,
+                candidates: [],
+                options: ["発揮する", "発揮しない"],
+                sourceCardId: target.cardId,
+                optional: false,
+                action: {
+                    type: "resolveKansouBeforeReturn",
+                    pid,
+                    targetInstanceId: target.instanceId,
+                    handCardId,
+                    handEffectId: effect.id,
+                    swapKind: "withField",
+                    handIndex,
+                },
+                selfInstanceId: target.instanceId,
+            })
+            return
+        }
+        fireKansouBeforeReturnAndSwap(state, pid, target, handCardId, effect.id, before, "withField", handIndex)
+        return
+    }
+    performHandSwapWithField(state, pid, handIndex, handCardId, effect, target)
 }
 
 function applyHandSwapOnEvent(
@@ -238,12 +353,13 @@ function applyHandSwapOnEvent(
 
     const before = activeKansouBeforeReturn(state, pid, target, effect.keyword)
     if (before !== null) {
-        noteCoverage(before.interrupt, "onKeywordReturnToHand")
+        if (before.interruptKind === "onFlip") noteCoverage(before.interrupt, "onKeywordReturnToHand")
+        const label = before.interruptKind === "onSummon" ? "召喚時効果" : "転醒時効果"
         if (state.interactiveTargets) {
             suspend(state, {
                 pid,
                 kind: "option",
-                prompt: `${getCard(target.cardId).name}：手札に戻る前に転醒時効果を発揮しますか？`,
+                prompt: `${getCard(target.cardId).name}：手札に戻る前に${label}を発揮しますか？`,
                 candidates: [],
                 options: ["発揮する", "発揮しない"],
                 sourceCardId: target.cardId,
@@ -259,7 +375,7 @@ function applyHandSwapOnEvent(
             })
             return
         }
-        fireKansouBeforeReturnAndSwap(state, pid, target, cardId, effect.id, before.onFlipEntries[0]!)
+        fireKansouBeforeReturnAndSwap(state, pid, target, cardId, effect.id, before)
         return
     }
 
@@ -338,6 +454,21 @@ export const resolveKansouBeforeReturnHandler: ActionHandler<"resolveKansouBefor
     const { state, chosenOption } = ctx
     const target = state.players[action.pid].field.spirits.find((s) => s.instanceId === action.targetInstanceId)
     if (!target) return
+    if (action.swapKind === "withField") {
+        const effect = getCard(action.handCardId).effects.find(
+            (e): e is HandSwapEffect => e.kind === "handSwapWithField" && e.id === action.handEffectId,
+        )
+        if (!effect) return
+        if (chosenOption === "発揮する") {
+            const before = activeKansouBeforeReturn(state, action.pid, target, effect.keyword)
+            if (before !== null) {
+                fireKansouBeforeReturnAndSwap(state, action.pid, target, action.handCardId, action.handEffectId, before, "withField", action.handIndex)
+                return
+            }
+        }
+        performHandSwapWithField(state, action.pid, action.handIndex ?? -1, action.handCardId, effect, target)
+        return
+    }
     const effect = getCard(action.handCardId).effects.find(
         (e): e is HandSwapOnEventEffect => e.kind === "handSwapOnEvent" && e.id === action.handEffectId,
     )
@@ -345,7 +476,7 @@ export const resolveKansouBeforeReturnHandler: ActionHandler<"resolveKansouBefor
     if (chosenOption === "発揮する") {
         const before = activeKansouBeforeReturn(state, action.pid, target, effect.keyword)
         if (before !== null) {
-            fireKansouBeforeReturnAndSwap(state, action.pid, target, action.handCardId, action.handEffectId, before.onFlipEntries[0]!)
+            fireKansouBeforeReturnAndSwap(state, action.pid, target, action.handCardId, action.handEffectId, before)
             return
         }
     }

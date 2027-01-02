@@ -1,7 +1,7 @@
 // 対戦中のクリック操作：手札・スピリットを押したときの召喚・アタック・選択の応答
 import { nexusKindRules } from "../../../shared/rules/grandwalker"
 import type { CardData, GameAction, GameView, PaySource } from "../../../server/src/type"
-import { flashSummonTrashExcludeCandidates, flashSummonTrashExcludeCostMod, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules/flashSummon"
+import { flashSummonEntryIsReserveOnly, flashSummonTrashExcludeCandidates, flashSummonTrashExcludeCostMod, type GrandwalkerPayEntry, type TrashCoreToFieldPayEntry } from "../../../shared/rules/flashSummon"
 import { accelOf, attackingIds, battleSides, coAttackCandidatesFor, battlers, combatants, findCombatant, normalWithSoulCoreEffect, ownHandKeyword, onlyColors, magicEffectsOf } from "../../../shared/rules"
 import { isChangeEntry } from "../../../shared/rules/targetFilter"
 import { handUsageOptions, handUseDenialReason, tegamotoFaceDownUsageOptions, tegamotoUsageOptions, trashKourinOptions, type HandUsageOption } from "../../../shared/rules/handUsage"
@@ -343,7 +343,7 @@ export function startTrashDeploy(trashIndex: number): void {
 // 軽減後コスト（+維持コア）がリザーブで足りるなら即送信、足りなければ支払いモードを開始する
 export function tryPlay(handIndex: number, card: CardData, targetInstanceId: string | undefined, level?: number, substituteInstanceId?: string, braveTargetInstanceId?: string, altSummonNexusInstanceIds?: string[], exReductionTrashIndices?: number[], soulOnlyDeclined?: boolean, soulWaiver?: boolean, fromTegamoto?: boolean, cores?: number, asMagic?: boolean, useOptionalCost?: number, mode?: SummonMode, extraDiscard?: number[], discardPay?: number[], payAllCost?: number, extraExclude?: number[], fromTegamotoFaceDown?: boolean, flashTrashExclude?: number[]): void {
     if (!view) return
-    const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
+    const reserveOnlySummon = (mode?.kind === "soku" || (mode?.kind === "flashSummon" && flashSummonEntryIsReserveOnly(card.cardId, mode.effectId))) && !view.isFlashTiming ? true : undefined
     const actAsMagic = asMagic === true || card.type === "magic"
     // 手元（tegamoto / tegamotoFaceDown）から出すときは、途中の選択画面の状態にも印を持たせて送信まで運ぶ（#512・S3）
     const tg = fromTegamotoFaceDown === true ? { fromTegamotoFaceDown: true as const } : fromTegamoto === true ? { fromTegamoto: true as const } : {}
@@ -444,7 +444,7 @@ export function tryPlay(handIndex: number, card: CardData, targetInstanceId: str
     }
     // 代替召喚（kind:"altSummonFromHand"）は召喚コストを支払わない。維持コアは通常どおり必要
     const isSoulSoku = !actAsMagic && fromTegamotoFaceDown !== true && isSoulSokuSummon(view, view.you, card.cardId)
-    const cost = payAllCost ?? (altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, [], undefined) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromAnyTegamoto), false, costOrigin, actAsMagic ? undefined : useOptionalCost, actAsMagic, false, 0, undefined, undefined, flashTrashExclude?.length ?? 0, !actAsMagic && mode?.kind === "soku"))
+    const cost = payAllCost ?? (altSummonNexusInstanceIds ? 0 : isSoulSoku ? 1 + summonSurcharge(view, view.you, card, false, [], undefined) : effectiveCost(view, view.you, card, false, exReductionSymbolsFor(view, exReductionTrashIndices), false, !(actAsMagic && fromAnyTegamoto), false, costOrigin, actAsMagic ? undefined : useOptionalCost, actAsMagic, false, 0, undefined, undefined, flashTrashExclude?.length ?? 0, !actAsMagic && mode?.kind === "soku", undefined, !actAsMagic && mode?.kind === "flashSummon" ? mode.effectId : undefined))
     
     const reserve = view.players[view.you].reserve
     // 栄光の表彰台Lv1：ネクサスの配置コストを、コアの代わりにデッキ破棄で払える。
@@ -953,7 +953,7 @@ export function executeHandUsageOption(handIndex: number, card: CardData, opt: H
 // 召喚・配置を選ぶと決まった手札カードをそのまま進める（PC の確認欄・スマホのドック共通）
 export function proceedHandSummon(handIndex: number, card: CardData, useOptionalCost?: number, mode?: SummonMode, fromTegamoto?: true, payAllCost?: number, fromTegamotoFaceDown?: true): void {
     if (!view) return
-    const reserveOnlySummon = (mode?.kind === "soku" || mode?.kind === "flashSummon") && !view.isFlashTiming ? true : undefined
+    const reserveOnlySummon = (mode?.kind === "soku" || (mode?.kind === "flashSummon" && flashSummonEntryIsReserveOnly(card.cardId, mode.effectId))) && !view.isFlashTiming ? true : undefined
     const myTurn = view.turnPlayer === view.you
     const myMainFree = myTurn && view.phase === "main" && !view.battle
     const inFlash = !!view.battle && view.isFlashTiming && view.priorityPlayer === view.you
