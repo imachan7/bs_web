@@ -62,6 +62,8 @@ export const KEYWORD_REGISTRY = {
     burstTensho: { label: "バースト転召", grant: "labelOnly", vfx: { caption: "バースト継承召喚", color: "#D95A3A", style: "soul" } },
     // SD53。挙動は flashSummonFromHand（payment:"normal", ownCost, phaseTurn 相手アタックステップ。Q1235〜Q1239）
     buryokuKainyu: { label: "武力介入", grant: "labelOnly", labeled: true, vfx: { caption: "相手アタックステップに独自コストで召喚", color: "#2F80C7", style: "ambush" } },
+    // CB16（Q1416〜Q1425）。自分のアタックステップ開始時の step エントリ＋action:"ikkidachi"（chooser:"self"）。【一騎打】としては扱わない
+    bushido: { label: "武士道", grant: "labelOnly", labeled: true, vfx: { caption: "自分が指定してBP比べ", color: "#D9432F", style: "clash" } },
     // CB07-056（FCB07-1）。Lv2フラッシュの起動効果（手札スピリット破棄→そのLv1BP以下の相手スピリット/アルティメット破壊）
     cardSlash: { label: "カードスラッシュ", grant: "labelOnly", labeled: true, vfx: { caption: "手札を破棄しLv1BP以下を破壊", color: "#E05232", style: "crush" } },
     // CB09〜。挙動は triggered（onAttack）の pay（自身手札戻し）→ sequence（手札から指定名を無償召喚＋BP5000以下の相手すべて破壊。Q1194〜Q1198）
@@ -106,6 +108,8 @@ export const KEYWORD_REGISTRY = {
     exDrive: { label: "EXドライブ", grant: "labelOnly", labeled: true, vfx: { caption: "デッキとトラッシュを除外して発揮", color: "#D9662F", style: "soul" } },
     // 26系。activated（main）の keyword ラベル（summonedBy:"fchange"）
     fchange: { label: "Fチェンジ", grant: "labelOnly", labeled: true, vfx: { caption: "フラッシュ交代", color: "#D4A64A", style: "speed" } },
+    // CB14。挙動は triggered／activated＋pay（moveSoulCore self→trash）。【アピール】とは別枠
+    feverAppeal: { label: "フィーバーアピール", grant: "labelOnly", labeled: true },
     // 挙動は triggered（onAttack/onBlock）の sequence（revealOpen→moveCards exhausted summonedBy:"friend"。#1557）
     friend: { label: "フレンド", grant: "labelOnly", labeled: true, vfx: { caption: "オープンして疲労召喚", color: "#E0679A", style: "speed" } },
     funsai: { label: "粉砕", grant: "engine", vfx: { caption: "相手デッキ破棄", color: "#2F80C7", style: "crush" } },
@@ -240,6 +244,8 @@ export const KEYWORD_REGISTRY = {
     raishinsoku: { label: "雷神速", grant: "labelOnly", labeled: true, vfx: { caption: "封印時・コスト4で急襲召喚", color: "#36C269", style: "ambush" } },
     // 26系。activated（flash）の openAwakenMode
     reawaken: { label: "Re覚醒", grant: "labelOnly", vfx: { caption: "再覚醒", color: "#D95638", style: "awaken" } },
+    // CB14-047・048。「【リフレクトムーン】を持つ」と参照される名前
+    reflectMoon: { label: "リフレクトムーン", grant: "labelOnly", labeled: true },
     // BS31-X01。挙動は triggered の pay→action:"renjin"
     renjin: { label: "連刃", grant: "labelOnly", vfx: { caption: "相手は可能なら2体でブロック", color: "#D9432F", style: "clash" } },
     // BS41-X01。挙動は activated（flash・whileAttacking）の pay(moveKourinOrigin)→extraTurnAfterThis（sameTurn:"once"。Q6624〜Q6627）
@@ -306,6 +312,8 @@ export const KEYWORD_REGISTRY = {
     souten: { label: "装填", grant: "labelOnly", labeled: true, vfx: { caption: "煌臨元から合体", color: "#5FA8D3", style: "awaken" } },
     // 印刷の【スピリットソウル】は kind:"symbolWhenSummoning" で表す（ここは付与分だけ。P16-13。読むのは cost.ts の activeSummoningSymbolEffects）
     spiritSoul: { label: "スピリットソウル", grant: "engine", vfx: { caption: "アルティメット召喚時にシンボル追加", color: "#E6A635", style: "soul" } },
+    // CB14。挙動は triggered／activated＋pay（moveSoulCore self→trash）。【アピール】とは別枠
+    starAppeal: { label: "スターアピール", grant: "labelOnly", labeled: true },
     // 26系。起動効果（activated）の keyword ラベル
     suiryu: { label: "水流", grant: "labelOnly", labeled: true, vfx: { caption: "蒼海効果発動", color: "#3286CC", style: "crush" } },
     // BS25。【装甲】とは別枠（KEYWORD_INCLUDES に入れない）。アルティメット効果も防ぎ、ブレイヴ効果は防がない（2026-12-04 ユーザー確認）
@@ -329,6 +337,8 @@ export const KEYWORD_REGISTRY = {
     timeVent: { label: "タイムベント", grant: "labelOnly", labeled: true, vfx: { caption: "相手コアを4個残しボイドへ", color: "#D4AF37", style: "curse" } },
     // BSC35。挙動は triggered（onAttack）の timedEffect（symbolAdd liveCounter）＋discard（burst）
     tomodachiKara: { label: "トモダチカラ", grant: "labelOnly", labeled: true, vfx: { caption: "星麗の数でシンボル追加", color: "#E0679A", style: "radiance" } },
+    // CB16（Q1409〜Q1415）。挙動は flashSummonFromHand（payment:"normal", ownCost, noOwnNonBraveSpirits:true）。メインステップでも使用可
+    topGun: { label: "トップガン", grant: "labelOnly", labeled: true, vfx: { caption: "ブレイヴ以外の自スピリットなしで独自コスト召喚", color: "#2F80C7", style: "ambush" } },
     // 挙動は action:"tosshin"（keywords/tosshin.ts）。最低コスト相手スピリットへの指定アタック＋ブロッカー破壊時の連鎖ブロック（Q5954〜Q5969）
     tosshin: { label: "突進", grant: "labelOnly", labeled: true, vfx: { caption: "最低コストを指定し連鎖ブロック", color: "#2F80C7", style: "clash" } },
     // CB13（Q1362〜Q1364）。指定Lvの相手のスピリットの効果を受けない。【装甲】とは別枠（KEYWORD_INCLUDES に入れない）
@@ -354,6 +364,8 @@ export const KEYWORD_REGISTRY = {
     zeroCounter: { label: "ゼロカウンター", grant: "labelOnly", labeled: true, vfx: { caption: "無償召喚に割り込む", color: "#7A9CC6", style: "speed" } },
     // BS52-X03（F5253-22・Q8263）。挙動は flashSummonFromHand（payment:"normalWithSoulCore"）。【音速】としては扱わない
     zettaiOnsoku: { label: "絶対音速", grant: "labelOnly", labeled: true, vfx: { caption: "ソウルコアを含めてフラッシュ召喚", color: "#3FA7A0", style: "speed" } },
+    // CB14。挙動は triggered／activated＋pay（moveSoulCore self→trash）。【アピール】とは別枠（Q14258）
+    zodiacAppeal: { label: "星座アピール", grant: "labelOnly", labeled: true },
     // 26系。起動効果（activated）の keyword ラベル
     zofuku: { label: "増幅", grant: "labelOnly", labeled: true, vfx: { caption: "効果増幅", color: "#D95A38", style: "awaken" } },
     // 挙動は triggered（onSummon）の sequence（revealOpen 2→moveCards summonedBy:"zoushoku"。#1557）

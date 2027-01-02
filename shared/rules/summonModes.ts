@@ -135,6 +135,22 @@ export function summonModesFor(
             payment: "reserveOnly",
         })
     }
+    // 【トップガン】（CB16・Q1415）：ステップ指定のないフラッシュ効果のため、メインステップでも通常支払い（フィールド/リザーブ）で使える
+    if (zone === "hand" && !zoneSpiritEffectsDisabled(board, cardId)) {
+        const topGun = c.effects.find(
+            (e): e is Extract<EffectDef, { kind: "flashSummonFromHand" }> =>
+                e.kind === "flashSummonFromHand" &&
+                e.keyword === "topGun" &&
+                flashSummonFromHandConditionMet(board, pid, cardId, e, zone),
+        )
+        if (topGun !== undefined) {
+            defs.push({
+                mode: { kind: "flashSummon", effectId: topGun.id },
+                label: flashSummonLabel(topGun),
+                payment: "normal",
+            })
+        }
+    }
     return defs
 }
 

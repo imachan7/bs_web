@@ -1496,6 +1496,7 @@ export function effectiveCost(
     flashTrashExcludeCount = 0,
     viaShinsoku = false,
     excludeSymbolIds?: ReadonlySet<string>,
+    flashSummonEffectId?: string,
 ): number {
     const isMagicUse = asMagic ?? cardData.type === "magic"
     // マジック無償化（薔薇人バロッサ）：相手フィールドに noFreeCastOpponent（力奪う凱旋門Lv2）が
@@ -1527,9 +1528,9 @@ export function effectiveCost(
     if (flashFixedCost !== undefined) {
         return flashFixedCost + summonSurcharge(board, pid, cardData, false, [], suppCtx)
     }
-    // flashSummonFromHand ownCost（【武力介入】Q1235〜Q1239）：総コスト・軽減シンボルは効果独自の値で計算し、
-    // 手札のカードのコスト・軽減変更効果は受けない（Q1236）。カードのコストを見る条件（BS08-062 等）は本来のコストで見る（Q1239）
-    const flashOwnCost = fromHand && !isMagicUse && !effectSummon && (origin === undefined || origin === "tegamoto") ? flashSummonOwnCost(board, pid, cardData.cardId, flashZone) : undefined
+    // flashSummonFromHand ownCost（【武力介入】Q1235〜Q1239・【トップガン】Q1409〜Q1415）：総コスト・軽減シンボルは効果独自の値で計算し、
+    // 手札のカードのコスト・軽減変更効果は受けない（Q1236・Q1410）。カードのコストを見る条件（BS08-062 等）は本来のコストで見る（Q1239・Q1413）
+    const flashOwnCost = fromHand && !isMagicUse && !effectSummon && (origin === undefined || origin === "tegamoto") ? flashSummonOwnCost(board, pid, cardData.cardId, flashZone, flashSummonEffectId) : undefined
     const flashCostAs = fromHand && !isMagicUse && (origin === undefined || origin === "tegamoto") ? flashSummonCostAs(board, pid, cardData, flashZone) : undefined
     const replaceOverride = costReplaceOverride(board, pid, cardData, fromHand, setOrigin)
     const baseCost = Math.max(0, (costOverride ?? flashCostAs ?? selfSetCost(board, pid, cardData, viaSoryo, { effectSummon, fromOrigin: origin === "tegamotoFaceDown" ? "other" : origin ?? (fromHand ? "hand" : "other") }) ?? replaceOverride?.cost ?? costSetOverride(board, pid, cardData, fromHand, setOrigin) ?? cardData.cost) + handCostDelta(board, pid, cardData, fromHand && origin === undefined))
@@ -1615,7 +1616,7 @@ export function effectiveCost(
                       : excludeSymbolIds !== undefined && excludeSymbolIds.size > 0
                         ? excludeSymbolIds
                         : undefined
-            const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone) : undefined
+            const useKeyword = flashOwnCost !== undefined ? flashSummonKeyword(board, pid, cardData.cardId, flashZone, flashSummonEffectId) : undefined
             const bonusOf = (color: SymbolMark): number => symFx.bonuses.reduce((n, e) => (e.color === color ? n + e.n : n), 0)
             const haveOf = (color: SymbolMark): number =>
                 color === "ultimate" || color === "god"

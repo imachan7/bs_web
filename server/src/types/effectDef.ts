@@ -179,7 +179,7 @@ type EffectDefBase =
           kind: "flashSummonFromHand" // 手札/手元のこのカードをフラッシュで召喚できる（shared の activeFlashSummonFromHand）。【神速】としては扱わない（Q6291・Q16829）
           flashEffect: boolean // 効果文の見出しに「フラッシュ」がある＝フラッシュ効果（true。「フラッシュ効果を使えない」で止まる）。見出しが無く「フラッシュタイミングで」とだけあるものは false で止まらない（BS53-X04 Q8430）。validate:text の flash-summon-effect-heading が見出しと突き合わせる
           from?: "hand" | "tegamoto" | "handOrTegamotoFaceDown" | "handOrTrash" // 省略時は手札（"hand"）。手元専用（BS37-026・BS37-028 等）は "tegamoto"。"handOrTegamotoFaceDown" は手札と裏向きの手元から召喚できる（BS49-X02・Q7853）。"handOrTrash" は手札とトラッシュから通常コストで召喚できる（F1012-28・CB12-009）
-          keyword?: Keyword // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
+          keyword?: Exclude<Keyword, "topGun"> // ラベル（【雷神速】"raishinsoku"・【神速封印】"fuuin" 等）
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 省略時はフラッシュタイミング全般（【神速封印】Q16827）
           condition?: FlashSummonCondition // 書いたものをすべて満たすときだけ召喚できる。ownTrashAllColor＝自分のトラッシュのカードすべてがその色（0枚は成立。ownTrashOnlyColor と同じ空虚な真）／ownAllHaveTeam＝自分のスピリット/ネクサスすべてがそのチーム
@@ -191,6 +191,7 @@ type EffectDefBase =
           requireOtherHandAtLeast?: number // 「ことで」：召喚するこのカード自身以外の自分の手札がこの枚数以上ないと召喚できない（BS49-X02・Q7853）
           trashExcludeCostMod?: { pick: CardPick; max: number; amountPerCard: number } // この効果で召喚するとき、自分のトラッシュの pick に合うカードを max 枚までゲームから除外することで、1枚につきコストを amountPerCard だけ変更する（負の値で軽減。軽減シンボルはその後に適用：F54C-10・BS54-X06・Q8556）
           payment: "normal" // 支払い元制限なし（フィールドからも払える。【雷神速】Q6287）
+          noOwnNonBraveSpirits?: never
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name" // 「自身は同じカード名のこの効果をターンに1回しか使えない」。この許可で召喚した時に枠を消費する（GameEngine.summon）
@@ -198,15 +199,43 @@ type EffectDefBase =
     | {
           id: string
           kind: "flashSummonFromHand"
+          flashEffect: true // 【トップガン】（CB16・Q1409〜Q1415）。ステップの指定がないフラッシュ効果（メインステップでも使用可・Q1415）
+          keyword: "topGun"
+          levels: null
+          ownCost: { total: number; reduction: Color[] } // 効果に書かれた総コストと軽減で支払う。手札のコスト・軽減変更を受けない（Q1410）
+          payment: "normal" // 通常のコストの支払いと同じようにフィールド/リザーブから支払う（Q1409）
+          noOwnNonBraveSpirits: true // 「ブレイヴ以外の自分のスピリットがいないとき」（必須・他の枝では書けない。Q1409・Q1414）
+          // 他の枝の欄はこの枝に書けない
+          from?: never
+          phaseTurn?: never
+          condition?: never
+          costAs?: never
+          fixedCost?: never
+          skipOracle?: never
+          requireOtherHandAtLeast?: never
+          trashExcludeCostMod?: never
+          orGrandwalkerCost?: never
+          grandwalkerPay?: never
+          alsoInMainReserveOnly?: never
+          discardHandCost?: never
+          returnOwnSpiritFilter?: never
+          then?: never
+          oncePerTurn?: never
+          onceScope?: never
+      }
+    | {
+          id: string
+          kind: "flashSummonFromHand"
           flashEffect: boolean
           from?: "hand" | "tegamoto"
-          keyword?: Keyword
+          keyword?: Exclude<Keyword, "topGun">
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
           fixedCost: number // 通常の固定コスト支払い（軽減不可。余分コスト summonSurcharge は別に加算）
           orGrandwalkerCost: { pick: GrandwalkerPick; count: number; to: "void" } // W49-5（BS49-025）：かわりに条件に合う創界神ネクサスからコア count 個をボイドに置いて召喚コストを支払う選択（維持コアは通常どおり）
           payment: "normal"
+          noOwnNonBraveSpirits?: never
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name"
@@ -216,13 +245,14 @@ type EffectDefBase =
           kind: "flashSummonFromHand"
           flashEffect: boolean
           from?: "hand" | "tegamoto"
-          keyword?: Keyword
+          keyword?: Exclude<Keyword, "topGun">
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
           costAs?: number
           payment: "reserveOnly" // 召喚コストと上に置くコアをリザーブからのみ支払う（BS37-026・BS37-028 等）
           alsoInMainReserveOnly?: undefined
+          noOwnNonBraveSpirits?: never
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name"
@@ -232,13 +262,14 @@ type EffectDefBase =
           kind: "flashSummonFromHand"
           flashEffect: boolean
           from?: "hand" | "tegamoto"
-          keyword?: Keyword
+          keyword?: Exclude<Keyword, "topGun">
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
           costAs?: number
           payment: "reserveOnly" // リザーブのみ支払い＋自分のメインステップでもリザーブのみ支払いなら then を発揮（【神速封印】Q16828）
           alsoInMainReserveOnly: true
+          noOwnNonBraveSpirits?: never
           then: EffectAction
           oncePerTurn?: true
           onceScope?: "name"
@@ -248,12 +279,13 @@ type EffectDefBase =
           kind: "flashSummonFromHand"
           flashEffect: boolean
           from?: "hand" | "tegamoto" | "handOrTrash" // "handOrTrash" は手札とトラッシュの両方からフラッシュ召喚できる（F-SD4。SD41-002）
-          keyword?: Keyword
+          keyword?: Exclude<Keyword, "topGun">
           levels: null
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" }
           condition?: FlashSummonCondition
           payment: "free" // コストを支払わずに召喚する（余分コスト summonSurcharge は払う・上に置くコアは通常どおり。BS35-033・確定規則133行）
           discardHandCost?: number // 自分の手札をこの枚数破棄することを召喚コストとする（手札から使うときは自身以外の枚数。F-SD4。SD41-002）
+          noOwnNonBraveSpirits?: never
           then?: EffectAction
           oncePerTurn?: true
           onceScope?: "name"
@@ -273,6 +305,7 @@ type EffectDefBase =
           costAs?: never
           fixedCost?: never
           ownCost?: never
+          noOwnNonBraveSpirits?: never
           skipOracle?: never
           requireOtherHandAtLeast?: never
           trashExcludeCostMod?: never
@@ -299,6 +332,7 @@ type EffectDefBase =
           costAs?: never
           fixedCost?: never
           ownCost?: never
+          noOwnNonBraveSpirits?: never
           skipOracle?: never
           requireOtherHandAtLeast?: never
           trashExcludeCostMod?: never
@@ -327,6 +361,7 @@ type EffectDefBase =
           costAs?: never
           fixedCost?: never
           ownCost?: never
+          noOwnNonBraveSpirits?: never
           skipOracle?: never
           requireOtherHandAtLeast?: never
           trashExcludeCostMod?: never
