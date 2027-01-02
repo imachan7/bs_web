@@ -720,6 +720,7 @@ console.log("=== 2. CB15-019 仮面ライダーナイト / 仮面ライダーナ
 }
 
 // ============================================================
+const VANILLA_033B = "BS01-002"
 console.log("=== 3. CB15-033 仮面ライダーゼロワン ライジングホッパー / シャイニングホッパー（C15A-4） ===")
 // ============================================================
 {
@@ -764,6 +765,22 @@ console.log("=== 3. CB15-033 仮面ライダーゼロワン ライジングホ�
     assert(z1.cardId === "CB15-033_B", "C15A-4: 自分の仮面チェンジ発揮後に零転醒した")
 }
 {
+    // 3c-0. 転醒時に使っていないターンは、アタック時に疲労状態の相手1体をデッキの下に戻す（回復状態だけなら戻さない）
+    for (const rested of [true, false]) {
+        const s = makeGame(`cb15-033b-e1b-${rested}`)
+        const z = putOnField(s, "p1", "CB15-033_B", 1)
+        const foe = putOnField(s, "p2", VANILLA_033B, 1)
+        foe.isRested = rested
+        assert(act(s, "p1", { type: "attack", instanceId: z.instanceId }) === null, "CB15-033_B: アタック宣言")
+        for (let i = 0; i < 10 && s.pendingChoice; i++) {
+            const c = s.pendingChoice
+            act(s, c.pid, c.options?.length ? { type: "resolveChoice", option: c.options[0]! } : { type: "resolveChoice", instanceId: c.candidates[0]! })
+        }
+        const gone = !s.players.p2.field.spirits.some((x) => x.instanceId === foe.instanceId)
+        assert(gone === rested, `CB15-033_B e1b: アタック時、${rested ? "疲労状態の相手はデッキの下に戻る" : "回復状態の相手は戻らない"}`)
+        if (rested) assert(s.players.p2.deck[s.players.p2.deck.length - 1] === VANILLA_033B, "CB15-033_B e1b: デッキの一番下に置かれる")
+    }
+
     // 3c. CB15-033(B) e1a/e1b（ターン1回共有で疲労相手をデッキ下）＆ e2（Lv2-3 アタック時バトル終了時に回復）
     const s = makeGame("cb15-033b-e1-e2")
     const z1 = putOnField(s, "p1", "CB15-033", 3) // Lv2
