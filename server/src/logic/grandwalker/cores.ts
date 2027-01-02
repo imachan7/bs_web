@@ -15,7 +15,7 @@ import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
 import { notifyTrashGained } from "../rebirth"
 import { notifyKaihouCoresPlaced } from "../kaihouCoreSummon"
 import { notifyOwnGrandwalkerDestroyed } from "../grandwalkerDestroyedSummon"
-import { hostsOf, instKind } from "../../../../shared/rules/level"
+import { effectSources, hostsOf, instKind } from "../../../../shared/rules/level"
 import { matchesTarget } from "../../../../shared/rules/targetFilter"
 import { isTenshin } from "../../../../shared/rules/tenshin"
 import { pierces, type Pierce } from "../../../../shared/rules/pierce"
@@ -1126,7 +1126,7 @@ export const grandwalkerReviveDecideInternalHandler: ActionHandler<"grandwalkerR
     const { state, chosenOption } = ctx
     const gw = state.players[action.gwOwnerPid].field.grandwalkers.find((g) => g.instanceId === action.gwInstanceId)
     if (!gw) return
-    const src = state.players[action.gwOwnerPid].field.nexuses.find((n) => n.instanceId === action.sourceInstanceId)
+    const src = effectSources(state, action.gwOwnerPid).find((n) => n.instanceId === action.sourceInstanceId)
     if (chosenOption === "フィールドに残す") {
         const eff = src ? getCard(src.cardId).effects.find((e) => e.id === action.effectId) : undefined
         if (eff) noteCoverage(eff, "reviveOnDestroy")
