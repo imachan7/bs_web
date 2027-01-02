@@ -85,6 +85,7 @@ export type IfCond =
     | { ownSpiritDestroyedThisTurn: true }
     | { ownSpiritDestroyedByBattleThisTurn: true }
     | { ownAllNexusesHaveFamily: string }
+    | { ownNexusHasFamily: string } // C16A-11（CB16-022(B)-2）：系統を持つ自分のネクサス（創界神ネクサス含む Q14582）があるとき
     | { selfBlocked: true }
     | { ownTurn: true }
     | { opponentTurn: true }

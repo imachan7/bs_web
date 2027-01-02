@@ -864,7 +864,7 @@ export function selfCostAsValue(
     board: Board,
     pid: PlayerId,
     cardData: CardData,
-    zone?: "hand" | "tegamoto" | "trash" | "deck" | "burst",
+    zone?: "hand" | "tegamoto" | "trash" | "deck" | "burst" | "revealed",
 ): number | undefined {
     if ((zone === "hand" || zone === "trash") && zoneSpiritEffectsDisabled(board, cardData.cardId)) return undefined
     for (const effect of cardData.effects) {
@@ -880,7 +880,10 @@ export function selfCostAsValue(
 // 場の形は発生源が有効になった時点と入った時点の遅い方なので、場の形が必ず後か同時。よって
 // 場の形があればそれを使い、無ければ自身形を使う（#1138 承認）。同時の場合のターンプレイヤー
 // 選択（Q5280）は未対応で場の形を採る（既知の制限）
-export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto" | "trash" | "deck"): number | undefined {
+export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, zone: "hand" | "tegamoto" | "trash" | "deck" | "revealed"): number | undefined {
+    // C16A-13（CB16-025-1）：デッキからオープンされている間だけのコスト扱いは zones:["revealed"]。
+    // 従来 zones:["deck"] で書かれた分はオープン中にも効く（BS30-005-1）ので、revealed では deck 指定も読む
+    const zoneMatches = (zones: readonly string[] | undefined): boolean => zones !== undefined && (zones.includes(zone) || (zone === "revealed" && zones.includes("deck")))
     let selfResult: number | undefined
     let fieldResult: number | undefined
     const takeSelf = (v: number): void => {
@@ -893,7 +896,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
     if (selfAs !== undefined) takeSelf(selfAs)
     for (const effect of cardData.effects) {
         if (effect.kind !== "costMod" || effect.mode !== "set" || effect.scope !== "self") continue
-        if (!effect.zones?.includes(zone)) continue
+        if (!zoneMatches(effect.zones)) continue
         if (zoneSpiritEffectsDisabled(board, cardData.cardId)) continue
         if (effect.phaseTurn !== undefined && !inPhaseTurn(board, pid, effect.phaseTurn)) continue
         if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue
@@ -905,7 +908,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
         for (const effect of card(source.cardId).effects) {
             if (effect.kind !== "costMod") continue
             if (effect.mode === "replace") {
-                if (!effect.zones?.includes(zone)) continue
+                if (!zoneMatches(effect.zones)) continue
                 if (!entryActive(board, pid, source, effect, sourceLevel)) continue
                 if (effect.fromHandOnly && zone !== "hand") continue
                 if (effect.cardTypeFilter !== undefined && cardData.type !== effect.cardTypeFilter) continue
@@ -916,7 +919,7 @@ export function zoneCardCostAs(board: Board, pid: PlayerId, cardData: CardData, 
                 continue
             }
             if (effect.mode !== "set" || effect.scope === "self") continue
-            if (!effect.zones?.includes(zone)) continue
+            if (!zoneMatches(effect.zones)) continue
             if (effect.lentOnly && !isVirtualSource(source)) continue
             if (!entryActive(board, pid, source, effect, sourceLevel)) continue
             if (effect.condition && !costModSetConditionMet(board, pid, effect.condition)) continue

@@ -758,6 +758,22 @@ export function fireFieldEventTriggers(
                 const killer = rawKiller !== undefined ? selfHostOf(player, rawKiller) : undefined
                 if (killer === undefined || !matchesTarget(state, pid, killer, effect.killerFilter, inst.instanceId)) continue
             }
+            if (effect.bySelfEffectOrBattle) {
+                const host = selfHostOf(player, inst)
+                const ownIds = new Set([host.instanceId, ...bravesOf(player, host).map((b) => b.instanceId)])
+                if (event === "opponentSpiritDestroyed") {
+                    if (eventInfo?.killerPid !== pid || eventInfo.killerInstanceId === undefined || !ownIds.has(eventInfo.killerInstanceId)) continue
+                } else if (event === "anySpiritVanished" || event === "opponentSpiritVanished") {
+                    if (eventInfo?.sourceInstanceId === undefined || !ownIds.has(eventInfo.sourceInstanceId)) continue
+                } else {
+                    const msg = `想定外のイベントに対する bySelfEffectOrBattle: ${event}`
+                    if (process.env.NODE_ENV === "production") {
+                        log(state, msg)
+                        continue
+                    }
+                    throw new Error(msg)
+                }
+            }
             if (effect.killerIsSelf) {
                 if (selfOverride === undefined || isVanishWaiting(selfOverride.inst)) continue
                 const host = selfHostOf(player, inst)

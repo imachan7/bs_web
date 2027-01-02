@@ -12,7 +12,7 @@ import { lastAllTargetedDiscardedOf, lastEmptiedSpiritsOf, lastLeftCombinedOf, l
 import { normalTrashOf } from "./soulCore"
 import { keishoExcludedTeamAtLeast } from "../../../shared/rules/soulCore"
 import type { CardPick, Color, EffectAction, GameState, PlayerId, SymbolMark } from "../type"
-import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
+import { braveBothSlotsMet, battleSides, combinedSpiritSymbolColors, effectiveBp, hostOnlyColorIgnoringBraves, instColors, instFamilies, matchesTarget, ownAllBattlersHaveFamily, ownAllHaveFamily, ownAllHaveTeam, ownAllNexusesHaveFamily, ownAllSpiritsHaveFamily, ownFamilyNameKindsAtLeast, ownTeamAtLeast } from "../../../shared/rules"
 import { ownImajinHasTwoSpirits } from "../../../shared/rules/imajin"
 import { matchingGrandwalkers, referencedNexuses } from "../../../shared/rules/grandwalker"
 import { findCombatant } from "../../../shared/rules/tenshin"
@@ -98,6 +98,8 @@ export function ifCondMet(
           ? ownAllSpiritsHaveFamily(state, owner, cond.ownAllSpiritsHaveFamily, cond.costIn)
           : "ownAllNexusesHaveFamily" in cond
           ? ownAllNexusesHaveFamily(state, owner, cond.ownAllNexusesHaveFamily)
+          : "ownNexusHasFamily" in cond
+          ? referencedNexuses(state.players[owner]).some((n) => instFamilies(n).includes(cond.ownNexusHasFamily))
           : "ownSpiritDestroyedByBattleThisTurn" in cond
           ? state.ownSpiritDestroyedByBattleThisTurn?.[owner] === true
           : "ownSpiritDestroyedThisTurn" in cond

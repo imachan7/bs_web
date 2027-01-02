@@ -38,7 +38,7 @@ export type RebirthWhen =
     | { on: "opponentDeckDiscarded" } // 自分のアタックステップで相手のデッキから破棄/除外
     | { on: "selfBattleEnd" }
     | { on: "selfBlockedBy"; minCores: number }
-    | { on: "flashTiming"; turn: "own" | "both"; condition: { anyFieldSpiritMinSymbols: number } | null } // アタックステップのフラッシュタイミング（turn:"own"＝自分のアタックステップのみ、condition＝シンボルN以上のスピリットがいる等。C13A-2）
+    | { on: "flashTiming"; turn: "own" | "both"; condition: { anyFieldSpiritMinSymbols: number } | { ownNexusHasFamily: string } | null } // アタックステップのフラッシュタイミング（turn:"own"＝自分のアタックステップのみ、condition＝シンボルN以上のスピリットがいる／系統を持つ自分のネクサス（創界神ネクサス含む Q14586）がある等。C13A-2・C16A-12）
     | { on: "opponentSpiritAttacksOrBlocks" } // C13A-2（CB13-027(A)）：相手のスピリットがアタック/ブロックしたとき
     | { on: "ownCoresReached"; count: 3 | 4 } // 創界石ネクサス上のコアが指定個以上になったとき（TENSEI_LATTER.md §1）
     | { on: "selfMagicDestroysOpponent"; kinds: ("spirit" | "ultimate")[] } // 使用中のこのマジックの効果で相手のスピリット/アルティメットを破壊したとき（TENSEI_LATTER.md §2・BS54-TX04・Q25788〜Q25792）
