@@ -1,5 +1,4 @@
 // 効果解決中のプレイヤー選択（pendingChoice）への応答と、再開スタックの消化
-import { isBattleFrame, resumeBattleFrame } from "./battleFinish"
 import { payCoresToTrash } from "./soulCore"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import { battleSides } from "../../../shared/rules/battleSides"
@@ -106,6 +105,7 @@ import { resolveCoreRemoveRedirectChoice, runCoreRemoveRedirectStep } from "./co
 import { resolveZeroCounterChoice } from "./zeroCounter"
 import { applyActionTaxNegateChoice, declineActionTaxNegateChoice } from "./actionTaxNegate"
 import { applySummonEffectTakeover } from "./summonEffectTakeover"
+import { isBattleFrame, resumeBattleFrame } from "./battleFinish"
 
 // 選択を「やめた」ときに、「ターンに1回」を巻き戻す
 // （起動能力＝PendingChoice.revertActivated／誘発＝revertTriggered。2026-09-16）

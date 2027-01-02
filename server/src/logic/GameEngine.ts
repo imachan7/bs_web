@@ -1,5 +1,4 @@
 // 召喚/アタック等のアクション実行とイベント発火の統括
-import { finishInterruptedBattle } from "./battleFinish"
 import { checkBattleLeftovers, noteBattleAtEntry } from "./battleLeftovers"
 import { finishAttackDeclaration } from "./attackDeclaration"
 import { doCombineBrave, doDetachBrave, doExchangeBrave, doSwapImajinSlot } from "./braveOperations"
@@ -114,6 +113,7 @@ import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { addGrandwalkerCores } from "./grandwalker/oracle"
 import { exhaustNexus } from "./state/exhaust"
+import { finishInterruptedBattle } from "./battleFinish"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。

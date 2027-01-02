@@ -1,5 +1,4 @@
 // ブロック成立後のバトル解決（BP比較・破壊・ライフ減少）と、中断されたバトル解決の再開
-import { finishInterruptedBattle } from "./battleFinish"
 import { battleRoleOf, setBattler } from "./battler"
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -59,6 +58,7 @@ import {
 } from "./EffectModules"
 import { finishBlockDeclaration } from "./GameEngine"
 import { startLifeDamageReplace } from "./lifeDamageReplace"
+import { finishInterruptedBattle } from "./battleFinish"
 
 // Q4774「はい、その通りです。」：バトル中のスピリットが消滅・破壊されて、分離した分身が残ったら、
 // その分身がそのバトルのアタック/ブロックを引き継ぐ。BP比較より前（フラッシュ中の効果）なら、
