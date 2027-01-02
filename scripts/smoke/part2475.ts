@@ -1,4 +1,4 @@
-// smoke パート2475（CB13 u03 10枚：スローネアイン・GNアーマー2種・アンジェロ・フル・フロンタル・カガリ・イザーク・クルーゼ・ミハエル・ネーナ）
+// smoke パート2475（CB13 u03 11枚：スローネアイン・GNアーマー2種・アンジェロ・フル・フロンタル・カガリ・イザーク・クルーゼ・ミハエル・ネーナ・プトレマイオス2）
 // 設計: docs/design/TENSEI_PLAN_CB13B.md / docs/design/CB13_QA.md
 import { act, assert, createGame, createInstance, getCard, placeBurst, putOnField, refreshLevelAsOverrides, resolveAction } from "./helpers"
 import type { GameState } from "./helpers"
@@ -323,6 +323,36 @@ for (const by of ["effect", "own"] as const) {
     resolveAction(s, by === "effect" ? "p2" : "p1", null, by === "effect" ? { type: "destroy", count: 1 } : { type: "destroy", side: "own", count: 1 }, undefined, ["red"], "magic")
     drain(s, (c) => (c.braveKeep ? undefined : first(c)))
     assert(has(s, "p1", host) === (by === "effect") && (by === "own" || host.isRested), by === "effect" ? "相手の効果で破壊されたとき、疲労状態で残る" : "自分の効果では残らない")
+}
+
+console.log("=== CB13-073 プトレマイオス2 ===")
+{
+    const s = game("073-deploy", "p1", "main")
+    s.players.p1.hand = ["CB13-073"]
+    // ダブルオーガンダム（CB13-052。両面・CB）／アリオスガンダム（CB13-046。両面・CB）／ツヴァイ（CB だが両面でない）
+    s.players.p1.deck = ["CB13-052", ZWEI, "CB13-046", VAN, C5, ...Array(10).fill(VAN)]
+    assert(act(s, "p1", { type: "setNexus", handIndex: 0 }) === null, "配置")
+    drain(s, first)
+    const p = s.players.p1
+    assert(p.hand.includes("CB13-052") && p.hand.includes("CB13-046") && p.hand.length === 2, "「ダブルオー」1枚と「CB」の転醒スピリットカード1枚を手札へ")
+    assert(p.trashCards.includes(ZWEI) && p.trashCards.length === 2 && p.deck[0] === C5, "残りは破棄（両面でないツヴァイは加えられない）")
+}
+for (const type of ["spirit", "magic"] as const) {
+    const s = game(`073-destroy-${type}`, "p2", "main")
+    const n = putOnField(s, "p1", "CB13-073", 0)
+    resolveAction(s, "p2", null, { type: "destroy", nexus: "only", count: 1 }, undefined, ["red"], type)
+    drain(s, first)
+    assert(s.players.p1.field.nexuses.some((x) => x.instanceId === n.instanceId) === (type === "spirit"), type === "spirit" ? "相手のスピリットの効果では破壊されない" : "相手のマジックでは破壊される")
+}
+for (const [lv, attacker, works] of [[1, "CB13-052", false], [1, ZWEI, true], [0, "CB13-052", true]] as const) {
+    const s = game(`073-b-${lv}-${attacker}`)
+    putOnField(s, "p1", "CB13-073", lv) // コア1個で Lv2
+    const a = putOnField(s, "p1", attacker, 1)
+    placeBurst(s, "p2", "BS32-072")
+    const deck = s.players.p2.deck.length
+    attack(s, a)
+    drain(s, first)
+    assert((s.players.p2.deck.length < deck) === works, `ネクサスのコア${lv}個・本来のコスト${getCard(attacker).cost}：マジックのバースト効果が${works ? "出る" : "出ない"}`)
 }
 
 console.log("=== 合体条件 ===")

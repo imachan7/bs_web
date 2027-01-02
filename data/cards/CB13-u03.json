@@ -1209,5 +1209,125 @@
         "minCost": 3
       }
     ]
+  },
+  {
+    "cardId": "CB13-073",
+    "name": "プトレマイオス2",
+    "type": "nexus",
+    "colors": [
+      "blue"
+    ],
+    "cost": 4,
+    "reduction": [
+      "blue",
+      "blue"
+    ],
+    "family": [
+      "母艦",
+      "CB"
+    ],
+    "levels": [
+      {
+        "level": 1,
+        "cores": 0,
+        "bp": 0
+      },
+      {
+        "level": 2,
+        "cores": 1,
+        "bp": 0
+      }
+    ],
+    "symbol": [
+      "blue"
+    ],
+    "flash": false,
+    "rarity": "C",
+    "limited": false,
+    "effect": "Lv1･Lv2『このネクサスの配置時』\n自分のデッキを上から4枚オープンできる。\nその中の「ダブルオー」1枚と、系統：「CB」を持つ転醒スピリットカード1枚を手札に加える。\n残ったカードは破棄する。\nLv1･Lv2\nこのネクサスは相手のスピリット/ブレイヴの効果で破壊されない。\nLv2『自分のアタックステップ』\n系統：「CB」を持つ本来のコストが5以上の自分のスピリットがアタックしている間、相手は、マジックカードのバースト効果を発揮できない。",
+    "nexusKind": "normal",
+    "effects": [
+      {
+        "id": "CB13-073-e1",
+        "kind": "triggered",
+        "trigger": "onDeploy",
+        "levels": [
+          1,
+          2
+        ],
+        "optional": true,
+        "action": {
+          "type": "sequence",
+          "actions": [
+            {
+              "type": "revealOpen",
+              "count": 4
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "hand",
+              "count": 1,
+              "picks": [
+                {
+                  "nameIncludes": "ダブルオー"
+                },
+                {
+                  "cardType": "spirit",
+                  "family": "CB",
+                  "doubleFaced": true
+                }
+              ]
+            },
+            {
+              "type": "moveCards",
+              "from": "revealed",
+              "dest": "trash",
+              "count": "all"
+            }
+          ]
+        }
+      },
+      {
+        "id": "CB13-073-e2",
+        "kind": "globalConstraint",
+        "levels": [
+          1,
+          2
+        ],
+        "constraint": {
+          "type": "ownNexusIndestructible",
+          "selfOnly": true,
+          "sourceTypes": [
+            "spirit",
+            "brave"
+          ]
+        }
+      },
+      {
+        "id": "CB13-073-e3",
+        "kind": "globalConstraint",
+        "levels": [
+          2
+        ],
+        "phase": "attack",
+        "turn": "own",
+        "constraint": {
+          "type": "noBurstEffect",
+          "cost": {
+            "min": 0,
+            "max": 99
+          },
+          "cardType": "magic",
+          "whileOwnBattler": {
+            "kinds": [
+              "spirit"
+            ],
+            "family": "CB",
+            "minPrintedCost": 5
+          }
+        }
+      }
+    ]
   }
 ]
