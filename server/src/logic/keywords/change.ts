@@ -24,13 +24,14 @@ import { autoPayPlan } from "../../../../shared/rules/coreGate"
 import { payAutoPlan } from "../payCost"
 import { payCostWithSoul, requestCardChoice, resolveAction } from "../EffectModules"
 import { createInstance, getCard, log, pushResumeFrames, suspend } from "../GameState"
-import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { beginMagicUse, finishMagicUseOrDefer, redirectMagicInUse } from "../magic/inUse"
 import { requestActivationConfirm } from "../targeting"
 import { takeFromTrash } from "../zones/trash"
 import { tryOfferHandUseNegate } from "../magic/negate"
 import { askCostPay } from "../summonSurcharge"
+import { takeFromHand, addToHand } from "../zones/hand"
 
 export interface ChangeUseMode {
     from: ChangeFromZone
@@ -283,7 +284,7 @@ function performChangeSwap(
             attachBrave(state, pid, target, createInstance(oldCardId, state.turn, 0))
             log(state, `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}は手札に戻らず${card.name}に合体した。`)
         } else {
-            player.hand.push(zoneCardId({ cardId: oldCardId }))
+            addToHand(state, pid, [zoneCardId({ cardId: oldCardId })], { noGainReason: "swap" })
             log(state, `${player.name}は${card.name}を${getCard(oldCardId).name}と回復状態で入れ替え、${getCard(oldCardId).name}を手札に戻した。`)
         }
     } else {
@@ -429,8 +430,7 @@ export function runChangeUse(
     }
 
     if (mode.from === "hand") {
-        player.hand.splice(input.index, 1)
-        queueHandReduced(state, pid, 1)
+        takeFromHand(state, pid, input.index)
     } else if (mode.from === "tegamoto") {
         player.tegamoto.splice(input.index, 1)
     } else if (mode.from === "revealed") {
@@ -572,7 +572,7 @@ const changeSwapInternalHandler: ActionHandler<"changeSwapInternal"> = (ctx, act
             attachBrave(state, owner, host, createInstance(braveCardId, state.turn, 0))
             log(state, `${getCard(braveCardId).name}は手札に戻らず${getCard(host.cardId).name}に合体した。`)
         } else {
-            player.hand.push(zoneCardId({ cardId: braveCardId }))
+            addToHand(state, owner, [zoneCardId({ cardId: braveCardId })], { noGainReason: "swap" })
             log(state, `${getCard(braveCardId).name}は手札に戻った。`)
         }
         return

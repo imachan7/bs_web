@@ -4,13 +4,13 @@ import { zoneCardId } from "../../../shared/rules/cardFace"
 import { nexusInstances } from "../../../shared/rules/grandwalker"
 import type { CardInstance, GameState, PlayerId } from "../type"
 import { emitEvent } from "./EffectModules"
-import { notifyHandGained } from "./fieldEventTriggers"
 import { getCard, log, pushResumeFrames } from "./GameState"
 import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { fireLeaveField } from "./triggers"
 import type { CollectedTrigger } from "./blockDeclared"
 import { onDeckInsertAt } from "./zones/deckFaceUp"
+import { addToHand } from "./zones/hand"
 
 export type ReturnNexusOpts = { byOpponent?: boolean; suppressLeaveEffects?: boolean }
 
@@ -41,10 +41,7 @@ export function returnNexusToHand(
     let soulToReserve = false
     const inst = takeNexusOffField(state, ownerPid, instanceId, () => { soulToReserve = true })
     if (!inst) return
-    player.hand.push(zoneCardId(inst))
-    log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は手札に戻った。`)
-    emitEvent(state, { type: "returnToHand", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId })
-    notifyHandGained(state, ownerPid, 1)
+    addToHand(state, ownerPid, [zoneCardId(inst)], { gate: "checked", beforeNotify: () => { log(state, `${player.name}の${getCard(inst.cardId).name}（ネクサス）は手札に戻った。`); emitEvent(state, { type: "returnToHand", pid: ownerPid, cardName: getCard(inst.cardId).name, instanceId: inst.instanceId }) } })
     maybeFireNexusLeave(state, ownerPid, inst, level, opts)
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
 }

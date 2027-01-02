@@ -7,6 +7,8 @@ import { getCard, log, suspend } from "./GameState"
 import { normalLifeOf } from "./lifeCores"
 import { canPayLife, lifeCostQuery } from "./lifeGate"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type BlockCostContent = Extract<TimedContent, { type: "blockCost" }>
 type BlockHandTollKind = "discardHand" | "discardMagic" | "excludeHand"
@@ -187,13 +189,13 @@ export function applyBlockDiscardTolls(
             blockerPlayer.excludedCards.push(cardId)
             log(state, `${blockerPlayer.name}はブロックのため手札の${getCard(cardId).name}をゲームから除外した。`)
         } else {
-            blockerPlayer.trashCards.push(cardId)
+            putToTrash(state, pid, cardId)
             discardedIds.push(cardId)
             log(state, `${blockerPlayer.name}はブロックのため手札の${getCard(cardId).name}を破棄した。`)
         }
     }
     for (const idx of [...pairs.map((p) => p.idx)].sort((a, b) => b - a)) {
-        blockerPlayer.hand.splice(idx, 1)
+        takeFromHand(state, pid, idx)
     }
     if (discardedIds.length > 0) {
         notifyCardsPutToTrashByEffect(state, pid, discardedIds.map((cardId) => ({ cardId, from: "hand" as const })))

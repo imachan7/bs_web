@@ -15,6 +15,8 @@ import { chimeiBonus } from "../keywords/chimei"
 import { daikyoshuMillBonusTotal } from "../keywords/kyoshu"
 import { isDeckMillConvertedToExclude, opponentDeckMillBonus, type DeckMillSource } from "../deckMillBonus"
 import { hasDeckMillTax, withDeckMillTax } from "../effectTax"
+import { takeFromHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 export type DeckDiscard = Extract<EffectAction, { type: "discard"; from: "deck" }>
 
@@ -148,8 +150,8 @@ const millUntilMagicCastFreeHandler: ActionHandler<"millUntilMagicCastFree"> = (
             log(state, `${sourceName}：破棄する手札がなかった。`)
             return
         }
-        player.hand.splice(chosenCardIndex, 1)
-        player.trashCards.push(cardId)
+        takeFromHand(state, owner, chosenCardIndex)
+        putToTrash(state, owner, cardId)
         log(state, `${player.name}は手札の${typeLabel}カード「${getCard(cardId).name}」を破棄した。`)
         notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: "hand" }])
         runMillUntilMagicCastFree(state, owner, sourceName, action, ctx.srcType)
@@ -175,8 +177,8 @@ const millUntilMagicCastFreeHandler: ActionHandler<"millUntilMagicCastFree"> = (
     }
     const idx = indices[indices.length - 1]!
     const cardId = player.hand[idx]!
-    player.hand.splice(idx, 1)
-    player.trashCards.push(cardId)
+    takeFromHand(state, owner, idx)
+    putToTrash(state, owner, cardId)
     log(state, `${player.name}は手札の${typeLabel}カード「${getCard(cardId).name}」を破棄した。`)
     notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: "hand" }])
     runMillUntilMagicCastFree(state, owner, sourceName, action, ctx.srcType)

@@ -10,7 +10,7 @@ import { createSummoned } from "../summonInstance"
 import { effectMagicUseDenial, useMagicByEffect } from "../magic/effectUse"
 import { chargeEffectFlashUse } from "../flashUseTax"
 import { payMagicFreeUseSurcharge } from "../magic/freeUseSurcharge"
-import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { cardSelfImmuneInZone } from "../../../../shared/rules/cardSelfImmunity"
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
@@ -37,7 +37,7 @@ import { placeDetachedMagicOnField } from "../zones/fieldMagic"
 import { offerMilledSourceToHand } from "../zones/mill"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { openedReturnsToTrash } from "../openedReturnToTrash"
-import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, notifyHandGained, requestChoice, resolveTensho } from "../EffectModules"
+import { countEffectCounter, emitEvent, payAutoPlan, payCost, payCostWithSoul, fireSummonSequence, countSummonThisTurn, fireSummonTrigger, requestChoice, resolveTensho } from "../EffectModules"
 import { fireFieldEventTriggers, fireNexusDeployed } from "../fieldEventTriggers"
 import { deployWithSummonBatch, fireOracleOnSummon } from "../summon"
 import { cardColorsInZone, cardHasTeam, hasAtLeastColors, isOnlyColor, isVanillaCard } from "../../../../shared/rules/level"
@@ -58,6 +58,8 @@ import { askBraveCombineChoice, braveChoiceHostId, resolveAskedBraveCombineChoic
 import { keywordRevealCount } from "../keywords/keywordReveal"
 import { noteKeywordSummoned } from "../keywords/keywordSummonReport"
 import { vacateBurst } from "../burstSlot"
+import { addToHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 type RevealDest = NonNullable<Extract<EffectAction, { type: "revealApplyOne" }>["dest"]>
 
@@ -250,13 +252,9 @@ function failDest(ctx: ActionCtx, orHand: boolean | undefined, cardId: string, f
         return
     }
     if (orHand && !handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
-        player.hand.push(cardId)
-        recordEffectHandGain(state, owner, 1)
-        recordRevealedAddedToHand(state, addedSource)
-        notifyHandGained(state, owner, 1)
-        log(state, `${sourceName}：${getCard(cardId).name}を手札に加えた。`)
+        addToHand(state, owner, [cardId], { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordRevealedAddedToHand(state, addedSource); log(state, `${sourceName}：${getCard(cardId).name}を手札に加えた。`) } })
     } else {
-        player.trashCards.push(cardId)
+        putToTrash(state, owner, cardId)
         record?.trashedCardIds.push(cardId)
         notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: "revealed" }])
     }
@@ -324,21 +322,17 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
         case "hand":
             // 手札へ加えられないカードは残りの行き先（デッキの上など）へは行かず、破棄される（Q3589・Q4506）
             if (handGainDenial(state, { pid: owner, from: "revealed", cause: "effect", srcColors: ctx.srcColors })) {
-                player.trashCards.push(cardId)
+                putToTrash(state, owner, cardId)
                 record?.trashedCardIds.push(cardId)
                 log(state, `${sourceName}：効果によって手札が増やせないため、${card.name}は手札に加えられず破棄された。`)
                 notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: action.fromDeck ? "deck" : "revealed" }])
                 return
             }
-            player.hand.push(cardId)
-            recordEffectHandGain(state, owner, 1)
-            recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
-            notifyHandGained(state, owner, 1)
-            log(state, `${player.name}は${sourceName}の効果で、${card.name}を手札に加えた。`)
+            addToHand(state, owner, [cardId], { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect"); log(state, `${player.name}は${sourceName}の効果で、${card.name}を手札に加えた。`) } })
             return
         case "trash":
             // 公開したカードは持ち主のトラッシュへ置く。公開ゾーンの破棄はデッキ破棄ではない（Q256・2026-11-29 ユーザー確認）
-            state.players[action.srcPid].trashCards.push(cardId)
+            putToTrash(state, action.srcPid, cardId)
             record?.trashedCardIds.push(cardId)
             log(state, `${player.name}は${sourceName}の効果で、${card.name}を破棄した。`)
             notifyCardsPutToTrashByEffect(state, action.srcPid, [{ cardId, from: action.fromDeck ? "deck" : "revealed" }])
@@ -374,7 +368,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             return
         case "placeNexus": {
             if (card.type !== "nexus") {
-                player.trashCards.push(cardId)
+                putToTrash(state, owner, cardId)
                 record?.trashedCardIds.push(cardId)
                 notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: action.fromDeck ? "deck" : "revealed" }])
                 return
@@ -383,7 +377,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
             const isPaid = resolved.paid
             if (placeDenial(cardId, isPaid) !== null) {
                 log(state, `${sourceName}：${card.name}はコストを支払わなければ配置できないため配置できなかった。`)
-                player.trashCards.push(cardId)
+                putToTrash(state, owner, cardId)
                 record?.trashedCardIds.push(cardId)
                 notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: action.fromDeck ? "deck" : "revealed" }])
                 return
@@ -417,7 +411,7 @@ function applyPicked(ctx: ActionCtx, action: Extract<EffectAction, { type: "reve
                 : player.reserve < maintain + toll
             if (cannotPay) {
                 log(state, `${sourceName}：リザーブが足りず${card.name}を配置できなかった。`)
-                player.trashCards.push(cardId)
+                putToTrash(state, owner, cardId)
                 record?.trashedCardIds.push(cardId)
                 notifyCardsPutToTrashByEffect(state, owner, [{ cardId, from: action.fromDeck ? "deck" : "revealed" }])
                 return
@@ -781,7 +775,7 @@ function returnChosenToDeckTop(ctx: ActionCtx, action: Extract<EffectAction, { t
     const [id] = zone.cardIds.splice(index, 1)
     if (id === undefined) return
     if (openedReturnsToTrash(state, owner, action.destPid, self)) {
-        player.trashCards.push(id)
+        putToTrash(state, action.destPid, id)
         log(state, `${sourceName}：オープンされた${getCard(id).name}はデッキに戻らず、トラッシュに置かれた。`)
         notifyCardsPutToTrashByEffect(state, action.destPid, [{ cardId: id, from: "revealed" }])
     } else {
@@ -807,7 +801,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         const ids = [...(state.revealedCards?.cardIds ?? [])]
         delete state.revealedCards
         if (ids.length > 0) {
-            destPlayer.trashCards.push(...ids)
+            putToTrash(state, action.destPid, ids)
             log(state, `${sourceName}：オープンされた${ids.map((id) => getCard(id).name).join("・")}はデッキに戻らず、トラッシュに置かれた。`)
             notifyCardsPutToTrashByEffect(state, action.destPid, ids.map((cardId) => ({ cardId, from: "revealed" as const })))
         }
@@ -832,7 +826,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
         const ids = immuneIds.length > 0 ? rawIds.filter((id) => !cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : rawIds
         if (immuneIds.length > 0) {
             if (zone) zone.cardIds = [...ids]
-            destPlayer.trashCards.push(...immuneIds)
+            putToTrash(state, action.destPid, immuneIds)
             log(state, `${immuneIds.map((id) => getCard(id).name).join("・")}は相手の効果を受けないためトラッシュに置かれた。`)
             notifyCardsPutToTrashByEffect(state, action.destPid, immuneIds.map((cardId) => ({ cardId, from: "revealed" as const })))
         }
@@ -841,14 +835,14 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                 destPlayer.excludedCards.push(...ids)
                 log(state, `${destPlayer.name}は残り${ids.length}枚をゲームから除外した。`)
             } else if (rest === "trash") {
-                destPlayer.trashCards.push(...ids)
+                putToTrash(state, action.destPid, ids)
                 action.keywordResolvedRecord?.trashedCardIds.push(...ids)
                 log(state, `${destPlayer.name}は残り${ids.length}枚をトラッシュに置いた。`)
                 notifyCardsPutToTrashByEffect(state, action.destPid, ids.map((cardId) => ({ cardId, from: "revealed" as const })))
                 // オープンした自分のバーストを効果文どおり「破棄する」形（BS14-053）だけ、手札に戻せる確認を出す
                 if (action.openedBurstDiscard && action.destPid === owner) for (const id of ids) tryBurstReturnOnSelfDiscard(state, owner, id)
             } else if (handGainDenial(state, { pid: action.destPid, from: "revealed", cause: "effect", srcColors: ctx.srcColors, srcType: ctx.srcType })) {
-                destPlayer.trashCards.push(...ids)
+                putToTrash(state, action.destPid, ids)
                 action.keywordResolvedRecord?.trashedCardIds.push(...ids)
                 log(state, `${sourceName}：効果によって手札が増やせないため、残り${ids.length}枚はトラッシュに置かれた。`)
                 notifyCardsPutToTrashByEffect(state, action.destPid, ids.map((cardId) => ({ cardId, from: "revealed" as const })))
@@ -858,11 +852,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                     const picked = zone.cardIds[ctx.chosenCardIndex]
                     if (picked !== undefined) {
                         zone.cardIds.splice(ctx.chosenCardIndex, 1)
-                        destPlayer.hand.push(picked)
-                        recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
-                        recordEffectHandGain(state, action.destPid, 1)
-                        notifyHandGained(state, action.destPid, 1)
-                        log(state, `${destPlayer.name}は${getCard(picked).name}を手札に加えた。`)
+                        addToHand(state, action.destPid, [picked], { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect"); log(state, `${destPlayer.name}は${getCard(picked).name}を手札に加えた。`) } })
                     }
                     const nextCap = handGainCapRemaining(state, { pid: action.destPid, from: "revealed", cause: "effect", srcType: ctx.srcType })
                     const remIds = zone.cardIds
@@ -882,16 +872,12 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                     }
                     if (remIds.length > 0) {
                         if (nextCap !== undefined && nextCap <= 0) {
-                            destPlayer.trashCards.push(...remIds)
+                            putToTrash(state, action.destPid, remIds)
                             action.keywordResolvedRecord?.trashedCardIds.push(...remIds)
                             log(state, `${sourceName}：効果によって手札が増やせないため、残り${remIds.length}枚はトラッシュに置かれた。`)
                             notifyCardsPutToTrashByEffect(state, action.destPid, remIds.map((cardId) => ({ cardId, from: "revealed" as const })))
                         } else {
-                            destPlayer.hand.push(...remIds)
-                            recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
-                            recordEffectHandGain(state, action.destPid, remIds.length)
-                            notifyHandGained(state, action.destPid, remIds.length)
-                            log(state, `${destPlayer.name}は残り${remIds.length}枚を手札に加えた。`)
+                            addToHand(state, action.destPid, remIds, { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect"); log(state, `${destPlayer.name}は残り${remIds.length}枚を手札に加えた。`) } })
                         }
                     }
                 } else if (capRem !== undefined && ids.length > capRem) {
@@ -912,24 +898,16 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
                     const taken = ids.slice(0, capRem)
                     const leftover = ids.slice(capRem)
                     if (taken.length > 0) {
-                        destPlayer.hand.push(...taken)
-                        recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
-                        recordEffectHandGain(state, action.destPid, taken.length)
-                        notifyHandGained(state, action.destPid, taken.length)
-                        log(state, `${destPlayer.name}は${taken.length}枚を手札に加えた。`)
+                        addToHand(state, action.destPid, taken, { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect"); log(state, `${destPlayer.name}は${taken.length}枚を手札に加えた。`) } })
                     }
                     if (leftover.length > 0) {
-                        destPlayer.trashCards.push(...leftover)
+                        putToTrash(state, action.destPid, leftover)
                         action.keywordResolvedRecord?.trashedCardIds.push(...leftover)
                         log(state, `${sourceName}：効果によって手札が増やせないため、残り${leftover.length}枚はトラッシュに置かれた。`)
                         notifyCardsPutToTrashByEffect(state, action.destPid, leftover.map((cardId) => ({ cardId, from: "revealed" as const })))
                     }
                 } else {
-                    destPlayer.hand.push(...ids)
-                    if (ids.length > 0) recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect")
-                    recordEffectHandGain(state, action.destPid, ids.length)
-                    notifyHandGained(state, action.destPid, ids.length)
-                    log(state, `${destPlayer.name}は残り${ids.length}枚を手札に加えた。`)
+                    addToHand(state, action.destPid, ids, { gate: "checked", recordEffectGain: true, beforeNotify: () => { recordRevealedAddedToHand(state, action.addedByOtherEffect ? "other" : "thisEffect"); log(state, `${destPlayer.name}は残り${ids.length}枚を手札に加えた。`) } })
                 }
             }
         }
@@ -950,7 +928,7 @@ const revealRestHandler: ActionHandler<"revealRest"> = (ctx, action) => {
     const immuneDeck = action.pool === undefined ? rawPool.filter((id) => cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : []
     const pool = immuneDeck.length > 0 ? rawPool.filter((id) => !cardSelfImmuneInZone(state, action.destPid, id, "revealed", owner)) : rawPool
     if (immuneDeck.length > 0) {
-        destPlayer.trashCards.push(...immuneDeck)
+        putToTrash(state, action.destPid, immuneDeck)
         log(state, `${immuneDeck.map((id) => getCard(id).name).join("・")}は相手の効果を受けないためトラッシュに置かれた。`)
         notifyCardsPutToTrashByEffect(state, action.destPid, immuneDeck.map((cardId) => ({ cardId, from: "revealed" as const })))
     }

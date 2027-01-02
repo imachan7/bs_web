@@ -6,7 +6,7 @@ import { canSwapWithFieldSpirit } from "../../../../shared/rules/handSwap"
 import { isAttacking } from "../../../../shared/rules/battleSides"
 import { unknownCondition } from "../../../../shared/unknownCondition"
 import { canBeTargeted } from "../../../../shared/rules/waiting"
-import { takeFromTrash } from "../zones/trash"
+import { putToTrash, takeFromTrash } from "../zones/trash"
 import { swapCardWithFieldSpirit } from "../handSwap"
 import { requestActivationConfirm, targetableSpirits, targetableNexuses } from "../targeting"
 import { redirectReentryId, settleOne } from "../designation"
@@ -40,8 +40,8 @@ import { COLOR_LABELS } from "../../../../data/constants"
 import { attemptOf, normalizeFilter, SELF_REQUIRED } from "./filter"
 import { normalReserveOf, wouldDeplete } from "../soulCore"
 import { destroySpirit } from "../removal"
-import { gateTargetedApply, notifyHandGained, placeBurst, placeCoresOnSpirit, summonFreeFromTrashIndex, tryFreeSummonOnHandDiscard } from "../EffectModules"
-import { fireFieldEventTriggers, notifyHandDiscardedByEffect, queueHandReduced } from "../fieldEventTriggers"
+import { gateTargetedApply, placeBurst, placeCoresOnSpirit, summonFreeFromTrashIndex, tryFreeSummonOnHandDiscard } from "../EffectModules"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect } from "../fieldEventTriggers"
 import { recordTargets } from "../record"
 import { entryActive } from "../../../../shared/rules/effectStop"
 import { summonDenial } from "../../../../shared/rules/summonGate"
@@ -53,6 +53,7 @@ import { lifeLossAllowed, recordLifeLoss, settleLifeZero } from "../lifeGate"
 import { takeLifeCores } from "../lifeCores"
 import { fireLifeReducedByEffect } from "../lifeReducedTriggers"
 import { vacateBurst } from "../burstSlot"
+import { takeFromHand, addToHand } from "../zones/hand"
 
 const grantKeywordToHandCardHandler: ActionHandler<"grantKeywordToHandCard"> = (ctx, action) => {
     const { state, owner, opp, self, sourceName, srcColors, srcType, destroyContext, targetInstanceId, chosenOption, chosenCardIndex } = ctx
@@ -690,9 +691,7 @@ const returnLastUsedMagicToHandHandler: ActionHandler<"returnLastUsedMagicToHand
         log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュからデッキの下に戻した。`)
         return
     }
-    player.hand.push(used.cardId)
-    notifyHandGained(state, owner, 1)
-    log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュから手札に戻した。`)
+    addToHand(state, owner, [used.cardId], { gate: "checked", beforeNotify: () => log(state, `${sourceName}：${getCard(used.cardId).name}をトラッシュから手札に戻した。`) })
 }
 
 const grantedTriggerAskInternalHandler: ActionHandler<"grantedTriggerAskInternal"> = (ctx, action) => {
@@ -797,9 +796,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
             inUse.entry.dest = "hand"
         } else {
             vacateBurst(player)
-            player.hand.push(cardId)
-            log(state, `${card.name}は手札に戻った。`)
-            notifyHandGained(state, owner, 1)
+            addToHand(state, owner, [cardId], { gate: "checked", beforeNotify: () => log(state, `${card.name}は手札に戻った。`) })
         }
         return
     }
@@ -824,7 +821,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
         const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
         if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
         if (state.magicsInUse?.length === 0) delete state.magicsInUse
-        player.trashCards.push(entry.cardId)
+        putToTrash(state, owner, entry.cardId, { noNotifyReason: "tempBypass" })
         summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { ...(pay !== undefined ? { effectPay: pay } : {}), ...(costPaid === true ? { costPaid: true as const } : {}), effectSourceColors: srcColors })
     }
     const canSummonInstead = (pay?: Exclude<EffectPay, "free">, costPaid?: true): boolean => {
@@ -1040,9 +1037,8 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
                 }
             } else if ("discardHand" in req) {
                 const discardAtAndSummon = (idx: number): void => {
-                    const discarded = player.hand.splice(idx, 1)[0]!
-                    player.trashCards.push(discarded)
-                    queueHandReduced(state, owner, 1)
+                    const discarded = takeFromHand(state, owner, idx)!
+                    putToTrash(state, owner, discarded)
                     log(state, `${player.name}は手札の${getCard(discarded).name}を破棄し、${card.name}を手元に置かずに召喚する。`)
                     notifyHandDiscardedByEffect(state, owner, [discarded], owner, self?.instanceId)
                     tryFreeSummonOnHandDiscard(state, owner, discarded, srcType, owner)
@@ -1247,7 +1243,7 @@ const redirectUsedMagicHandler: ActionHandler<"redirectUsedMagic"> = (ctx, actio
     const inUseIdx = state.magicsInUse?.findIndex((e) => e.id === entry.id) ?? -1
     if (inUseIdx >= 0) state.magicsInUse!.splice(inUseIdx, 1)
     if (state.magicsInUse?.length === 0) delete state.magicsInUse
-    player.trashCards.push(entry.cardId)
+    putToTrash(state, owner, entry.cardId, { noNotifyReason: "tempBypass" })
     summonFreeFromTrashIndex(state, owner, sourceName, player.trashCards.length - 1, { declinable: true, effectSourceColors: card.colors })
 }
 

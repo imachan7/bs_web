@@ -23,7 +23,7 @@ import { detachBravesOnLeave } from "./brave"
 import { battleRoleOf, clearAttacker, clearBlockers } from "./battler"
 import { normalReserveOf, placeSoulCoreOnSummoned, soulCoreInReserve, soulCoreOnInstance } from "./soulCore"
 import { takeKourinOrigins } from "./keywords/kourin"
-import { notifyTrashGained } from "./rebirth"
+import { putToTrash } from "./zones/trash"
 
 export type KongenLeaveKind = "destroy" | "vanish" | "return"
 
@@ -208,8 +208,7 @@ function runKongenDeploy(
     }
     const frontCard = getCard(frontCardId)
     if (frontCard.type !== "nexus" || placeDenial(frontCardId, true) !== null) {
-        player.trashCards.push(frontCardId)
-        notifyTrashGained(state, pid, [frontCardId])
+        putToTrash(state, pid, frontCardId)
         log(state, `${player.name}：【根幻回帰】で${frontCard.name}を配置できなかった。`)
         return
     }
@@ -228,8 +227,7 @@ function runKongenDeploy(
             : !voidTollPayable(state, pid, toll) || summonPayPlan(state, pid, cost + maintain + toll, false, false, undefined, maintain) === null
     if (cannotPay) {
         // ブレイヴを残すのにコアを使い切る等で払えなくなった場合、カードが消失しないようトラッシュへ置く
-        player.trashCards.push(frontCardId)
-        notifyTrashGained(state, pid, [frontCardId])
+        putToTrash(state, pid, frontCardId)
         log(state, `${player.name}：コアが足りず【根幻回帰】で${frontCard.name}を配置できなかった。`)
         return
     }
@@ -316,8 +314,7 @@ const kongenKaikiInternalHandler: ActionHandler<"kongenKaikiInternal"> = (ctx, a
     inst.cores = 0
     const kourinOrigins = takeKourinOrigins(inst)
     if (kourinOrigins.length > 0) {
-        player.trashCards.push(...kourinOrigins)
-        notifyTrashGained(state, pid, kourinOrigins)
+        putToTrash(state, pid, kourinOrigins)
     }
 
     // 2. 合体しているブレイヴを場に残すなら、配置より先にスピリット状態にする（そのシンボルは軽減に使える。Q1372）

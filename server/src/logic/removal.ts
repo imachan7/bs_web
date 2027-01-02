@@ -11,7 +11,7 @@ import { millDeck } from "./zones/mill"
 import { opponentDeckMillBonus } from "./deckMillBonus"
 import { noteCoverage } from "../../../shared/coverage"
 import { askNextPickMany } from "./revivePickMany"
-import { collectSpiritLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectSpiritLeaveRebirths } from "./rebirth"
 import { collectSpiritLeaveKongenKaiki } from "./kongenKaiki"
 import type { CardInstance, Color, EventBurstCheck, FamilyFilter, DestroyContext, GameState, PlayerId, ResumeFrame } from "../type"
 import type { WaitingState } from "../types/cardInstance"
@@ -26,7 +26,7 @@ import { ownSpiritDestroyedOrVanishedByOpponentHadouItems } from "./hadou"
 import type { CollectedTrigger } from "./blockDeclared"
 import { COST_PAYMENT, hasPendingEffectFrames, heldEffectId, holdDerived, mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField, fireTrigger, hasGrantedTrigger } from "./triggers"
-import { fireFieldEventTriggers, queueHandGained, resolveCollected } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, resolveCollected } from "./fieldEventTriggers"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import type { KeywordInfo } from "../../../shared/rules"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -149,6 +149,8 @@ import {
     placeCoresOnSpirit
 } from "./EffectModules"
 import { fireQueuedDestroyBursts } from "./destroyedBursts"
+import { addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 export function isInCurrentBattle(state: GameState, inst: CardInstance): boolean {
     if (!state.battle) return false
@@ -1398,13 +1400,12 @@ export function commitPendingDestruction(
         // 破壊として数え、コアは通常どおりリザーブへ。「手札が増えたとき」は列へ積み確定後に出す
         const bunshinHandSource = inst.waiting?.kind === "destroy" && !handGainDenial(state, { pid: ownerPid, from: "field", cause: "effect" }) ? destroyedBunshinGoesToHand(state, ownerPid) : undefined
         if (bunshinHandSource !== undefined) {
-            player.hand.push(inst.bunshinOf)
-            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(bunshinHandSource.cardId).type, causeColors: instColors(bunshinHandSource) })
+            addToHand(state, ownerPid, [inst.bunshinOf], { gate: "checked", deferCause: { causePid: ownerPid, causeType: getCard(bunshinHandSource.cardId).type, causeColors: instColors(bunshinHandSource) } })
             log(state, `${player.name}の破壊された分身スピリットは、元のカード（${getCard(inst.bunshinOf).name}）が手札に加わった。`)
         } else if (toExcluded) {
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [inst.bunshinOf], excludedSources)
         } else {
-            player.trashCards.push(inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
+            putToTrash(state, ownerPid, inst.bunshinOf) // Q787：元のカードが表向きでトラッシュへ（BP0でもデッキ下へは行かない）
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }
@@ -1419,17 +1420,15 @@ export function commitPendingDestruction(
         if (toDeckBottom) {
             returnCardsToDeckWithOrder(state, ownerPid, state.currentEffectSource?.pid ?? ownerPid, [cardIdForZone, ...kourinOrigins], false)
         } else if (toHand) {
-            player.hand.push(cardIdForZone, ...kourinOrigins)
             const causeCardId = handRedirectByWaiting?.sourceCardId ?? handRedirectSource!.cardId
             const causeColors = handRedirectSource !== undefined ? instColors(handRedirectSource) : getCard(causeCardId).colors
-            queueHandGained(state, ownerPid, { causePid: ownerPid, causeType: getCard(causeCardId).type, causeColors })
+            addToHand(state, ownerPid, [cardIdForZone, ...kourinOrigins], { gate: "checked", deferCause: { causePid: ownerPid, causeType: getCard(causeCardId).type, causeColors } })
             log(state, `${player.name}の${getCard(inst.cardId).name}はトラッシュではなく手札に戻った。`)
         } else if (toExcluded) {
             // 煌臨元カードもホストの行き先に追随して除外され、本来のコストは1枚ずつ見る（Q26196）
             placeCardsExcludedByDestroyedVanished(state, ownerPid, [...kourinOrigins, cardIdForZone], excludedSources)
         } else {
-            player.trashCards.push(...kourinOrigins, cardIdForZone)
-            notifyTrashGained(state, ownerPid, [...kourinOrigins, cardIdForZone])
+            putToTrash(state, ownerPid, [...kourinOrigins, cardIdForZone])
             if (commitContext) commitContext.trashedCount = (commitContext.trashedCount ?? 0) + 1
             trashed = true
         }

@@ -8,7 +8,7 @@ import { isOwnEffectsSuppressedByRemoval } from "./removal"
 import type { Pierce } from "../../../shared/rules/pierce"
 import { suspendBounceRedirectChoiceIfNeeded } from "./bounceRedirectChoice"
 import { collectBounceStayItems, suspendBounceStayChoiceIfNeeded } from "./bounceStayChoice"
-import { collectBounceLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectBounceLeaveRebirths } from "./rebirth"
 import { collectBounceLeaveKongenKaiki } from "./kongenKaiki"
 import { suspendBounceRedirectOrder } from "./bounceRedirectOrder"
 import { moveReturnedNexusIfNexus, returnBurstToDeckBottom, suspendReturnMoveOrderIfNeeded } from "./returnMoveOrder"
@@ -20,7 +20,7 @@ import type { CardInstance, CardType, GameState, PlayerId, ResumeFrame } from ".
 import type { BounceRedirectThen } from "../types/cardInstance"
 import { currentLevel, getCard, log, opponentOf, pushResumeFrames, resolveInOrder, findBattler, findNexus } from "./GameState"
 import type { CollectedTrigger } from "./blockDeclared"
-import { fireFieldEventTriggers, groupOnceUsed, notifyHandGained } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, groupOnceUsed } from "./fieldEventTriggers"
 import { mergeCollectedByKey } from "./derivedSettle"
 import { fireLeaveField } from "./triggers"
 import { detachBravesOnLeave, flushBraveKeeps } from "./brave"
@@ -39,6 +39,8 @@ import { leftByOpponentHandItems } from "./tenseiHandSummon"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { grantedFamilies } from "./removal"
 import { byOpponentSpiritOf } from "./leaveCause"
+import { addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 // **その場では移さず、バウンス待機状態にするだけ**（バトスピ Wiki「バウンスについて」）。
 // 「手札に戻ったとき」の誘発と実際の移動は、戻す効果の解決が終わってから
@@ -587,6 +589,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
         }
     }
     const moved: { pid: PlayerId; inst: CardInstance; to: "hand" | "deckTop" | "deckBottom" | "burst" | "tegamoto" | "excluded" | "trash"; byOpponent?: true; suppressLeaveEffects?: true; soulCoreToReserve?: true; leftSpiritFamilies?: string[]; tenseiLeftFamilies?: string[]; sourcePid?: PlayerId; sourceType?: CardType; extraSourceTypes?: CardType[]; redirectThen?: BounceRedirectThen }[] = []
+    const handAddedByPid: Record<PlayerId, string[]> = { p1: [], p2: [] }
     const seenRedirectThenKeys = new Set<string>()
     const rank = (inst: CardInstance): number => {
         if (inst.waiting?.kind === "return" && inst.waiting.rank !== undefined) return inst.waiting.rank
@@ -625,7 +628,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             const pb = inst.waiting?.kind === "return" && inst.waiting.event === event ? inst.waiting : undefined
             if (!pb) continue
             const nexusOnField = getCard(inst.cardId).type === "nexus" && nexusInstances(player).some((n) => n.instanceId === inst.instanceId)
-            if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames)) {
+            if (moveReturnedNexusIfNexus(state, pid, inst, bounceSourceNames, handAddedByPid[pid])) {
                 if (nexusOnField) {
                     moved.push({
                         pid,
@@ -675,8 +678,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             const prefix = sourceName !== undefined ? `${sourceName}：` : ""
             if (inst.bunshinOf !== undefined) {
                 // Q788：手札・デッキ・バーストには入らず、元のカードが表向きでトラッシュへ。「手札に戻ったとき」の誘発も起きない
-                player.trashCards.push(inst.bunshinOf)
-                notifyTrashGained(state, pid, [inst.bunshinOf])
+                putToTrash(state, pid, inst.bunshinOf)
                 log(state, `${prefix}${player.name}の分身スピリットは場を離れ、元のカードがトラッシュに置かれた。`)
                 continue
             }
@@ -691,14 +693,12 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                     player.burstSet = true
                     delete player.burstRevealedCardId
                     if (kourinOrigins.length > 0) {
-                        player.trashCards.push(...kourinOrigins)
-                        notifyTrashGained(state, pid, kourinOrigins)
+                        putToTrash(state, pid, kourinOrigins)
                     }
                     log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
                 } else {
                     const trashed = [inst.faceDownCardId, ...kourinOrigins]
-                    player.trashCards.push(...trashed)
-                    notifyTrashGained(state, pid, trashed)
+                    putToTrash(state, pid, trashed)
                     log(state, `${prefix}${player.name}の${name}は手札・手元・デッキに戻らず破棄され、トラッシュに置かれた。`)
                 }
                 continue
@@ -711,10 +711,9 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "hand"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "hand"))
                 if (blockedOrigins.length > 0) {
-                    player.trashCards.push(...blockedOrigins)
-                    notifyTrashGained(state, pid, blockedOrigins)
+                    putToTrash(state, pid, blockedOrigins)
                 }
-                if (!isTokenCard(inst.cardId)) player.hand.push(zoneCardId(inst), ...movingOrigins)
+                if (!isTokenCard(inst.cardId)) handAddedByPid[pid].push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}は手札に戻った。`)
                 emitEvent(state, {
                     type: "returnToHand",
@@ -729,16 +728,14 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 player.burstSet = true
                 delete player.burstRevealedCardId
                 if (kourinOrigins.length > 0) {
-                    player.trashCards.push(...kourinOrigins)
-                    notifyTrashGained(state, pid, kourinOrigins)
+                    putToTrash(state, pid, kourinOrigins)
                 }
                 log(state, `${prefix}${player.name}はスピリットをバーストとしてセットした。`)
             } else if (pb.to === "tegamoto") {
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "tegamoto"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "tegamoto"))
                 if (blockedOrigins.length > 0) {
-                    player.trashCards.push(...blockedOrigins)
-                    notifyTrashGained(state, pid, blockedOrigins)
+                    putToTrash(state, pid, blockedOrigins)
                 }
                 if (!isTokenCard(inst.cardId)) player.tegamoto.push(zoneCardId(inst), ...movingOrigins)
                 log(state, `${prefix}${player.name}の${name}はオープンして手元に置かれた。`)
@@ -748,8 +745,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
             } else if (pb.to === "trash") {
                 if (!isTokenCard(inst.cardId)) {
                     const trashed = [zoneCardId(inst), ...kourinOrigins]
-                    player.trashCards.push(...trashed)
-                    notifyTrashGained(state, pid, trashed)
+                    putToTrash(state, pid, trashed)
                 }
                 log(state, `${prefix}${player.name}の${name}はトラッシュに置かれた。`)
             } else {
@@ -757,8 +753,7 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
                 const blockedOrigins = kourinOrigins.filter((id) => originBlocked(id, "deck"))
                 const movingOrigins = kourinOrigins.filter((id) => !originBlocked(id, "deck"))
                 if (blockedOrigins.length > 0) {
-                    player.trashCards.push(...blockedOrigins)
-                    notifyTrashGained(state, pid, blockedOrigins)
+                    putToTrash(state, pid, blockedOrigins)
                 }
                 if (!isTokenCard(inst.cardId)) {
                     const cards = [zoneCardId(inst), ...movingOrigins]
@@ -804,23 +799,22 @@ export function moveReturned(state: GameState, event: string, order?: string[]):
     }
     if (moved.length === 0) return
     for (const pid of ["p1", "p2"] as PlayerId[]) {
-        const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId))
-        if (gained.length > 0) {
+        const added = handAddedByPid[pid]
+        if (added.length > 0) {
+            const gained = moved.filter((m) => m.pid === pid && m.to === "hand" && !isTokenCard(m.inst.cardId))
             const src = gained.find((m) => m.sourcePid !== undefined)
-            notifyHandGained(
-                state,
-                pid,
-                gained.length,
-                src?.sourcePid,
-                undefined,
-                src?.sourcePid !== undefined
-                    ? {
-                          causePid: src.sourcePid,
-                          ...(src.sourceType !== undefined ? { causeType: src.sourceType } : {}),
-                          ...(src.extraSourceTypes !== undefined ? { causeExtraTypes: src.extraSourceTypes } : {}),
-                      }
-                    : undefined,
-            )
+            addToHand(state, pid, added, {
+                gate: "checked",
+                effectPid: src?.sourcePid,
+                cause:
+                    src?.sourcePid !== undefined
+                        ? {
+                              causePid: src.sourcePid,
+                              ...(src.sourceType !== undefined ? { causeType: src.sourceType } : {}),
+                              ...(src.extraSourceTypes !== undefined ? { causeExtraTypes: src.extraSourceTypes } : {}),
+                          }
+                        : undefined,
+            })
         }
     }
     flushBraveKeeps(state)

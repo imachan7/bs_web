@@ -6,12 +6,13 @@ import type { ActionHandler, ActionRegistry } from "./types"
 import { getCard, log, requestTrashReturn, returnTrashCardToHand, suspend } from "../GameState"
 import { noteCoverage } from "../../../../shared/coverage"
 import { isOnceNameUsed, markOnceNameUsed } from "../oncePerTurn"
-import { summonFreeFromTrashIndex, payCost, notifyHandGained, requestCardChoice, resolveMagic } from "../EffectModules"
+import { summonFreeFromTrashIndex, payCost, requestCardChoice, resolveMagic } from "../EffectModules"
 import { resolveTrashSummonNameTrigger } from "../trashOnNameSummoned"
 import { cardHasColor, isTrashCardProtected, timedMagicLocked } from "../../../../shared/rules"
 import { effectiveCost, trashCardCostAs } from "../../../../shared/cost"
 import { lastMovedOf, recordMagicUsed } from "../record"
 import { matchesPick } from "./revealAction"
+import { addToHand } from "../zones/hand"
 
 // BS08冥将アマイモン：自分のデッキを上から、指定系統を持つスピリットカードが出るまで（上限maxCount枚）破棄し、
 // 出ればそのカード1枚を手札に戻す。デッキ切れ・上限到達まで出なければ手札には戻らない
@@ -92,18 +93,14 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
             const pickIdx = usableField.find((i) => player.field.magics[i]?.cardId === action.cardId) ?? usableField[0]!
             const picked = player.field.magics.splice(pickIdx, 1)[0]!
             if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
-            player.hand.push(zoneCardId(picked))
-            log(state, `${getCard(picked.cardId).name}はフィールドから手札に戻った。`)
-            notifyHandGained(state, owner, 1)
+            addToHand(state, owner, [zoneCardId(picked)], { gate: "checked", beforeNotify: () => log(state, `${getCard(picked.cardId).name}はフィールドから手札に戻った。`) })
             return
         }
         const pickIdx = usableTrash.find((i) => player.trashCards[i] === action.cardId) ?? usableTrash[0]!
         const pickedId = player.trashCards[pickIdx]!
         if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
         if (takeFromTrash(state, owner, pickIdx, { effectOf: owner, sourceCardId: action.cardId }) === null) return
-        player.hand.push(pickedId)
-        log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
-        notifyHandGained(state, owner, 1)
+        addToHand(state, owner, [pickedId], { gate: "checked", beforeNotify: () => log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`) })
         return
     }
     if (action.matchByName) {
@@ -140,9 +137,7 @@ const trashReturnToHandInternalHandler: ActionHandler<"trashReturnToHandInternal
         const pickedId = player.trashCards[pickIdx]!
         if (action.onceEffectId !== undefined) markOnceNameUsed(state, owner, action.cardId, action.onceEffectId)
         if (takeFromTrash(state, owner, pickIdx, { effectOf: owner, sourceCardId: action.cardId }) === null) return
-        player.hand.push(pickedId)
-        log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`)
-        notifyHandGained(state, owner, 1)
+        addToHand(state, owner, [pickedId], { gate: "checked", beforeNotify: () => log(state, `${getCard(pickedId).name}はトラッシュから手札に戻った。`) })
         return
     }
     if (action.ask) requestTrashReturn(state, owner, action.cardId, action.onceEffectId)
@@ -170,9 +165,7 @@ const takeLastHandler: ActionHandler<"takeLast"> = (ctx, action) => {
         return
     }
     if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? ctx.self?.cardId ?? null }) === null) return
-    player.hand.push(cardId)
-    log(state, `${player.name}は${sourceName}の効果で${getCard(cardId).name}を手札に戻した。`)
-    notifyHandGained(state, owner, 1)
+    addToHand(state, owner, [cardId], { gate: "checked", beforeNotify: () => log(state, `${player.name}は${sourceName}の効果で${getCard(cardId).name}を手札に戻した。`) })
 }
 
 const handlers = {

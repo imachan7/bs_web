@@ -355,7 +355,7 @@ console.log("=== 22. 呼び忘れ防止：trashCards.push のファイルごと�
             if (!f.endsWith(".ts")) continue
             const file = `${dir}/${f}`
             const code = fs.readFileSync(path.join(root, file), "utf-8").split("\n").map((l) => l.replace(/(^|\s)\/\/.*$/, "")).join("\n")
-            const n = code.match(/trashCards\.push/g)?.length ?? 0
+            const n = file === "server/src/logic/zones/trash.ts" ? 0 : (code.match(/\bputToTrash\s*\(/g)?.length ?? 0)
             if (n > 0) now.set(file, n)
         }
     }

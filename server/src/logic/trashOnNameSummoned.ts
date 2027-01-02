@@ -9,6 +9,7 @@ import type { CardInstance, EffectDefTrigger, EffectPay, GameState, PlayerId } f
 import { getCard, log, summonMinCores, pushResumeFrames, requestTrashReturn, suspend } from "./GameState"
 import { handGainDenial } from "./handGate"
 import { summonFreeFromTrashIndex, summonPayable } from "./summon"
+import { addToHand } from "./zones/hand"
 
 function trashSummonPayPhrase(pay: EffectPay): string {
     if (pay === "free") return "コストを支払わずに"
@@ -211,8 +212,7 @@ export function returnTrashOnNameSummoned(
         }
         if (takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: cardId }) === null) continue
         if (hit.oncePerTurn) markOnceNameUsed(state, pid, cardId, hit.id)
-        player.hand.push(cardId)
-        log(state, `トラッシュの${card.name}は手札に戻った。`)
+        addToHand(state, pid, [cardId], { gate: "checked", effectPid: pid, beforeNotify: () => log(state, `トラッシュの${card.name}は手札に戻った。`) })
     }
     for (const entry of optionalEntries) {
         requestTrashReturn(state, pid, entry.cardId, entry.onceEffectId)

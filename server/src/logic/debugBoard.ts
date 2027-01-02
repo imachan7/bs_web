@@ -14,6 +14,8 @@ import { attachBrave } from "./brave"
 import { lendSpiritCard } from "./actions/gainPlacedSpiritEffects"
 import { clearDeckFaceUp } from "./zones/deckFaceUp"
 import type { CardData, CardInstance, GameState, Phase, PlayerId } from "../type"
+import { setHandForSetup } from "./zones/hand"
+import { setTrashForSetup } from "./zones/trash"
 
 // 場に置く1体の指定。cores を省略するとLv1に必要なコア数（最低でも1個）
 export type DebugBraveSpec = string | { cardId: string; slot?: "left" | "right" | "single"; sharedKey?: string }
@@ -177,12 +179,12 @@ export function applyDebugBoard(state: GameState, board: DebugBoard): string | n
         if (spec.trashCores !== undefined) p.trashCores = spec.trashCores
         if (spec.count !== undefined && spec.count > countOf(state, pid)) addCount(state, pid, spec.count - countOf(state, pid))
         if (spec.soulCore !== undefined) p.soulCore = spec.soulCore === null ? null : { zone: spec.soulCore }
-        if (spec.hand !== undefined) p.hand = [...spec.hand]
+        if (spec.hand !== undefined) setHandForSetup(state, pid, spec.hand)
         if (spec.deck !== undefined) {
             p.deck = [...spec.deck]
             clearDeckFaceUp(p)
         }
-        if (spec.trashCards !== undefined) p.trashCards = [...spec.trashCards]
+        if (spec.trashCards !== undefined) setTrashForSetup(state, pid, spec.trashCards)
         if (spec.excludedCards !== undefined) p.excludedCards = [...spec.excludedCards]
         if (spec.deckFaceUp !== undefined) {
             const valid = [...new Set(spec.deckFaceUp.filter((i) => Number.isInteger(i) && i >= 0 && i < p.deck.length))].sort((a, b) => a - b)

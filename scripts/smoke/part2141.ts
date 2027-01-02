@@ -1,4 +1,5 @@
 // smoke パート2141（BS48 小さい部品5つ: F48-5・F48-10・F48-11・F48-12・F48-14 ＋ BS48-033・056・058・093・094 全エントリ）
+import { resetLedger } from "../../server/src/logic/zoneLedger"
 import {
     assert,
     createGame,
@@ -285,6 +286,7 @@ console.log("=== 2. F48-10（BS48-056）セット耐性・バースト場マジ�
     // 効果解決の途中でそのカードがフィールドから離れた状況を模擬
     s.players.p1.field.magics = s.players.p1.field.magics.filter((m) => m.instanceId !== clover.instanceId)
     s.players.p1.trashCards.push(CLOVER)
+    resetLedger() // 解決の途中で、テストが直接トラッシュを書き換えたため
     act(s, "p1", { type: "resolveChoice", instanceId: oppSp.instanceId }, "BP-5000対象選択")
     act(s, "p1", { type: "resolveChoice", option: s.pendingChoice!.options![1]! }, "BP0破壊しない")
     assert(s.pendingChoice === null, "途中で場を離れていたので手札に戻すかは聞かずに終了")

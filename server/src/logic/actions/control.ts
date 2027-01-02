@@ -66,6 +66,8 @@ import { currentRecordScope, lastMovedOf, newRecordScope, recordMoved } from "..
 import { effectStoppedFor } from "../../../../shared/rules/effectStop"
 import { modeHasDestroyTarget, modeNeedsEventTarget } from "./chooseActionMode"
 import { vacateBurst } from "../burstSlot"
+import { takeFromHand, addToHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 // 効果文の「AするB。または、CするD。」。使用者がモードを1つ選び、その actions を順に解決する
 // （SD01-033 ヴィクトリーファイア）。
@@ -1346,7 +1348,7 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
                 log(state, `${sourceName}：対象がいなかった。`)
                 return
             }
-            const [cardId] = pool.splice(idx, 1)
+            const cardId = zone === "hand" ? (takeFromHand(state, owner, idx) ?? undefined) : pool.splice(idx, 1)[0]
             if (cardId !== undefined) {
                 placeBurst(state, owner, cardId)
                 runThen()
@@ -1400,8 +1402,8 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
         for (const c of all) {
             if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
         }
-        const pool = best.zone === "hand" ? player.hand : player.tegamoto
-        pool.splice(best.i, 1)
+        if (best.zone === "hand") takeFromHand(state, owner, best.i)
+        else player.tegamoto.splice(best.i, 1)
         placeBurst(state, owner, best.cardId)
         runThen()
         return
@@ -1422,7 +1424,8 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
             log(state, `${sourceName}：対象がいなかった。`)
             return
         }
-        zoneCards.splice(chosenCardIndex, 1)
+        if (zone === "hand") takeFromHand(state, owner, chosenCardIndex)
+        else zoneCards.splice(chosenCardIndex, 1)
         placeBurst(state, owner, cardId)
         runThen()
         return
@@ -1463,7 +1466,8 @@ const setBurstFromHandHandler: ActionHandler<"setBurstFromHand"> = (ctx, action)
     for (const c of candidates) {
         if (getCard(c.cardId).cost > getCard(best.cardId).cost) best = c
     }
-    zoneCards.splice(best.i, 1)
+    if (zone === "hand") takeFromHand(state, owner, best.i)
+    else zoneCards.splice(best.i, 1)
     placeBurst(state, owner, best.cardId)
     runThen()
 }
@@ -1553,11 +1557,11 @@ const payNegateDecideHandler: ActionHandler<"payNegateDecide"> = (ctx, action) =
             const sortedDesc = [...nextChosen].sort((a, b) => b - a)
             const discarded: string[] = []
             for (const idx of sortedDesc) {
-                const [id] = defender.hand.splice(idx, 1)
+                const id = takeFromHand(state, found.pid, idx) ?? undefined
                 if (id !== undefined) discarded.push(id)
             }
             discarded.reverse()
-            defender.trashCards.push(...discarded)
+            putToTrash(state, found.pid, discarded)
             notifyCardsPutToTrashByEffect(state, found.pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
             const names = discarded.map((id) => getCard(id).name).join("、")
             log(
@@ -1647,7 +1651,7 @@ const tegamotoNegateDecideHandler: ActionHandler<"tegamotoNegateDecide"> = (ctx,
     if (chosenCardIndex !== undefined && chosenCardIndex < defender.tegamoto.length && !handGainDenial(state, { pid: found.pid, from: "tegamoto", cause: "effect", actorPid: found.pid })) {
         const [cardId] = defender.tegamoto.splice(chosenCardIndex, 1)
         if (cardId !== undefined) {
-            defender.hand.push(cardId)
+            addToHand(state, found.pid, [cardId], { gate: "checked" })
             log(
                 state,
                 `${action.sourceName}：${defender.name}は手元「${getCard(cardId).name}」を手札に戻し、${getCard(found.inst.cardId).name}は効果を受けなかった。`,

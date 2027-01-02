@@ -10,11 +10,11 @@ import type { DiscardAction } from "../../types/effectActionDiscard"
 import type { ActionCtx } from "./types"
 import { getCard, log, pushSameEffectContinuation } from "../GameState"
 import { emitEvent, requestCardChoice } from "../EffectModules"
-import { queueHandReduced } from "../fieldEventTriggers"
 import { lastMovedOf, recordMoved } from "../record"
 import { resolveOwnHandDiscardToTegamoto } from "../ownHandDiscardToTegamoto"
 import { commitDiscardedHandCards } from "../handDiscardSelf"
 import { ownHandDiscardModFor } from "./drawDiscard"
+import { takeFromHand } from "../zones/hand"
 
 export type WeightedHandDiscardAction = Extract<DiscardAction, { type: "discard"; from: "hand"; weighted: object }>
 
@@ -72,11 +72,10 @@ export function resolveWeightedHandDiscard(ctx: ActionCtx, action: WeightedHandD
             return
         }
         const weight = isWeighted(cardId) ? action.weighted.weight : 1
-        target.hand.splice(chosenCardIndex, 1)
+        takeFromHand(state, targetPid, chosenCardIndex)
         const toTegamoto = action.handDiscardToTegamoto === "applied" || action.handDiscardToTegamoto === "yes"
         recordMoved(state, action.weightedProgress.recordAppend === true ? [...lastMovedOf(state), cardId] : [cardId])
         log(state, `${target.name}は手札「${getCard(cardId).name}」を破棄した。`)
-        queueHandReduced(state, targetPid, 1)
         commitDiscardedHandCards(state, targetPid, [cardId], {
             effectOwnerPid: targetPid,
             srcType,
@@ -193,7 +192,7 @@ export function resolveWeightedHandDiscard(ctx: ActionCtx, action: WeightedHandD
                       return -1
                   })()
         if (idx === -1) break
-        const [cardId] = target.hand.splice(idx, 1)
+        const cardId = takeFromHand(state, targetPid, idx) ?? undefined
         if (cardId === undefined) break
         const w = isWeighted(cardId) ? action.weighted.weight : 1
         rem -= w
@@ -206,7 +205,6 @@ export function resolveWeightedHandDiscard(ctx: ActionCtx, action: WeightedHandD
         return
     }
     log(state, `${target.name}は手札「${discardedNames.join("、")}」を破棄した。`)
-    queueHandReduced(state, targetPid, discardedIds.length)
     commitDiscardedHandCards(state, targetPid, discardedIds, {
         effectOwnerPid: targetPid,
         srcType,

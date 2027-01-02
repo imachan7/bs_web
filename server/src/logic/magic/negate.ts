@@ -2,7 +2,6 @@
 import { takeNexusOffField } from "../nexusZone"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
-import { notifyTrashGained } from "../rebirth"
 import { repeatAccelAfter, takeAccelGrants } from "../keywords/accel"
 import { resolveAccelBody } from "../keywords/accelUse"
 import { canDiscardHand, costExhaustLocked, soulCoreToTrashBlocked } from "../../../../shared/rules/constraints"
@@ -17,7 +16,7 @@ import { accelEffectiveColors, currentSummonCost, effectiveCost, findAccelFreeGr
 import { accelOf, effectSources, handCardBanned, instHasStaticKeyword, isAttacking, isMagicCard, isVirtualSource, selfHostOf, battlers, matchesTarget, zoneSpiritEffectsDisabled } from "../../../../shared/rules"
 import { kourinOriginPayable } from "../../../../shared/rules/kourinOrigin"
 import { autoPayPlan, canExhaustNexus, costPayPlan, exhaustNexus, exhaustSpirit, payAutoPlan, resolveAction } from "../EffectModules"
-import { fireFieldEventTriggers, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers } from "../fieldEventTriggers"
 import { applyMoveKourinOrigin, doKourinByMode } from "../keywords/kourin"
 import { isMoveKourinOriginAdd, moveKourinOriginAddPayable } from "../keywords/kourinAdd"
 import { kourinCheckCard } from "../../../../shared/rules/kourin"
@@ -40,6 +39,8 @@ import { summonFreeFromHandIndex } from "../summon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { askCostPay } from "../summonSurcharge"
 import type { ActionHandler } from "../actions/types"
+import { takeFromHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 // マジックを無効にできる発生源（kind:"magicNegate"）を、使用者の相手側のフィールドから探す。
 // 見つからない条件（レベル・色・ステップ・ターン・ターン1回・コストが払えない）はすべてここで弾くので、
@@ -468,9 +469,8 @@ function discardHandPaySelfNegateCard(state: GameState, pid: PlayerId, cardId: s
     const hand = state.players[pid].hand
     const idx = hand[handIndex] === cardId ? handIndex : hand.indexOf(cardId)
     if (idx < 0) return
-    hand.splice(idx, 1)
-    state.players[pid].trashCards.push(cardId)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, idx)
+    putToTrash(state, pid, cardId)
     notifyCardsPutToTrashByEffect(state, pid, [{ cardId, from: "hand" }])
 }
 
@@ -750,8 +750,7 @@ export function executeHandAccelMagicNegate(
     noteCoverage(effect, "handActivated")
     if (cost > 0) payAutoPlan(state, pid, cost, 0, plan)
     const repeatSource = takeAccelGrants(state, pid, card, accelFree)
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, handIndex)
     const magicUseId = beginMagicUse(state, pid, cardId)
     log(state, `${player.name}は手札の${card.name}の【アクセル】を使用し、${negatedCard.name}の効果を無効にした。（コスト${cost}）`)
     const boundAction = bindMagicUseId(effect.action, magicUseId, accelFree?.summonInsteadOfTegamoto ? true : undefined)
@@ -891,10 +890,9 @@ function discardNegatedHandCard(state: GameState, casterPid: PlayerId, cardId: s
             ? preferredIndex
             : zoneCards.indexOf(cardId)
     if (idx < 0) return
-    zoneCards.splice(idx, 1)
-    player.trashCards.push(cardId)
-    notifyTrashGained(state, casterPid, [cardId])
-    if (useZone === "hand") queueHandReduced(state, casterPid, 1)
+    if (useZone === "hand") takeFromHand(state, casterPid, idx)
+    else zoneCards.splice(idx, 1)
+    putToTrash(state, casterPid, cardId)
     log(state, `${player.name}の${getCard(cardId).name}は効果を発揮せずにトラッシュに置かれた。`)
 }
 

@@ -31,13 +31,13 @@ import { createInstance, currentLevel, getCard, log, pushSameEffectContinuation,
 import { leaveField } from "./leaveField"
 import type { MagicInUseEntry } from "./magic/inUse"
 import { takeNexusOffField } from "./nexusZone"
-import { notifyTrashGained } from "./rebirth"
 import { destroySpirit, takeCoresFromSpirit } from "./removal"
 import { normalReserveOf, soulCoreInReserve, soulCoreOnInstance, wouldDeplete } from "./soulCore"
 import { moveSoulCoreWithTrigger } from "./soulCorePlaced"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { refreshLevelAsOverrides } from "./state/continuous"
 import { checkExhaustOnCoreChange, recordCorePlaced } from "./state/exhaust"
+import { putToTrash } from "./zones/trash"
 
 type FlipBravePlacement =
     | { mode: "spirit" }
@@ -68,8 +68,7 @@ function abortFlipToBrave(
         leaveField(state, pid, inst, onSoul)
     }
     const cardId = zoneCardId(inst)
-    player.trashCards.push(cardId)
-    notifyTrashGained(state, pid, [cardId])
+    putToTrash(state, pid, cardId)
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [pid])
     emitEvent(state, {
         type: "flip",
@@ -304,8 +303,7 @@ function abortMagicFlipToBrave(
     const player = state.players[pid]
     magicEntry.dest = "field"
     const trashCardId = frontCard.cardId
-    player.trashCards.push(trashCardId)
-    if (magicEntry.fromTrash !== true) notifyTrashGained(state, pid, [trashCardId])
+    putToTrash(state, pid, trashCardId, magicEntry.fromTrash === true ? { noNotifyReason: "returnFromTrash" } : undefined)
     emitEvent(state, {
         type: "flip",
         pid,

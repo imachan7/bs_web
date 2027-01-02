@@ -13,7 +13,6 @@ import { summonVoidToll, voidTollPayable } from "../../../shared/rules/summonTol
 import type { CardData, Color, EffectDef, GameAction, GameState, PaySource, PlayerId} from "../type"
 import { matchesPick} from "./actions/revealAction"
 import { autoPayPlan, effectSources, fieldSoulToPlacedWhenFree, payCostWithSoul, tenshoCandidates, tenshoSpecOf} from "./EffectModules"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { currentLevel, getCard, instMinLevelCores, log, pushResumeFrames} from "./GameState"
 import { passFlashPriority, placeSummonedSpirit} from "./GameEngine"
@@ -28,7 +27,8 @@ import { applySummonHandCost, askSummonHandCostChoice } from "./summonHandCost"
 import { createSummoned} from "./summonInstance"
 import { applySummonExtraExclude, summonExtraExcludePlan } from "./summonCostRules"
 import { paySummonBurstDiscardToll, payVoidToll } from "./summonSurcharge"
-import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
+import { putToTrash, takeFromTrash, trashTakeableByEffect } from "./zones/trash"
+import { takeFromHand } from "./zones/hand"
 
 type TrashSummonGrant = Extract<EffectDef, { kind: "trashSummonGrant"}>
 type FlashSummonFromTrash = Extract<EffectDef, { kind: "flashSummonFromTrash"}>
@@ -460,15 +460,14 @@ export function doTrashSummon(state: GameState, pid: PlayerId, action: Extract<G
         const picked = opts.extraDiscardHandIndices ?? player.hand.map((_, i) => i).slice(-discardCost)
         const discarded: string[] = []
         for (const idx of [...picked].sort((a, b) => b - a)) {
-            const id = player.hand.splice(idx, 1)[0]
+            const id = takeFromHand(state, pid, idx) ?? undefined
             if (id !== undefined) {
-                player.trashCards.push(id)
+                putToTrash(state, pid, id)
                 discarded.unshift(id)
             }
         }
         if (discarded.length > 0) {
             log(state, `${player.name}は手札の${discarded.map((id) => getCard(id).name).join("、")}を破棄した。`)
-            queueHandReduced(state, pid, discarded.length)
             // 効果文に書かれた召喚時の手札破棄は効果による破棄（追加コストと同じ。#2196）
             notifyCardsPutToTrashByEffect(state, pid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
         }

@@ -4,7 +4,6 @@
 import type { CardInstance, CardType, EffectDef, FamilyFilter, GameState, PlayerId } from "../type"
 import type { HandSummonBeforeResolved } from "../types/handSummonBefore"
 import type { FieldEventExtraItem, LifeLossCause } from "./fieldEventTriggers"
-import { notifyHandGained } from "./fieldEventTriggers"
 import { getCard, log, opponentOf } from "./GameState"
 import { noteCoverage } from "../../../shared/coverage"
 import { effectSourceTypeMatches, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
@@ -14,6 +13,7 @@ import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMai
 import { zoneCardId } from "../../../shared/rules/cardFace"
 import { instColors, instKind } from "../../../shared/rules/level"
 import { leaveField } from "./leaveField"
+import { addToHand } from "./zones/hand"
 
 type TenseiHandEffect = Extract<
     EffectDef,
@@ -293,10 +293,8 @@ export function returnAllDestroyedBravesToHand(
             if (idx >= 0) player.field.combinedBraves.splice(idx, 1)
         }
         delete b.waiting
-        player.hand.push(zoneCardId(b))
-        log(state, `${getCard(sourceCardId).name}：破壊された${getCard(b.cardId).name}を手札に戻した。`)
+        addToHand(state, ownerPid, [zoneCardId(b)], { gate: "checked", beforeNotify: () => log(state, `${getCard(sourceCardId).name}：破壊された${getCard(b.cardId).name}を手札に戻した。`) })
     }
-    notifyHandGained(state, ownerPid, braves.length)
     return true
 }
 

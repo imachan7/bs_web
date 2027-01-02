@@ -10,10 +10,12 @@ import { tegamotoCardsBanned, zoneSpiritEffectsDisabled } from "../../../../shar
 import type { CardType, Color, GameState, PlayerId } from "../../type"
 import type { HandFreeSummonInfo } from "../../types/choice"
 import { canPayHandSummon, continueZoneFreeSummonCandidates, handSummonMinMaintain } from "../handFreeSummon"
-import { notifyHandGained, notifyHandOrTegamotoLostByOpponentEffect } from "../fieldEventTriggers"
+import { notifyHandOrTegamotoLostByOpponentEffect } from "../fieldEventTriggers"
 import { getCard, log } from "../GameState"
-import { handGainDenial, pushHandAndRecord } from "../handGate"
+import { handGainDenial } from "../handGate"
 import { notifyCardsPutToTrashByEffect } from "./putToTrash"
+import { addToHand } from "./hand"
+import { putToTrash } from "./trash"
 
 export type TegamotoLeaveCause = "discard" | "exclude"
 
@@ -135,15 +137,13 @@ export function commitTegamotoDiscardOrExclude(
             log(state, `${sourceName}：${player.name}は${denial}ため、手元の「${toHand.map((id) => getCard(id).name).join("、")}」を手札に戻せなかった。`)
             toDest.push(...toHand)
         } else {
-            pushHandAndRecord(state, holderPid, toHand)
             returnedToHand.push(...toHand)
-            log(state, `${sourceName}：${player.name}の手元「${toHand.map((id) => getCard(id).name).join("、")}」は効果で手札に戻った。`)
-            notifyHandGained(state, holderPid, toHand.length)
+            addToHand(state, holderPid, toHand, { gate: "checked", recordEffectGain: true, beforeNotify: () => log(state, `${sourceName}：${player.name}の手元「${toHand.map((id) => getCard(id).name).join("、")}」は効果で手札に戻った。`) })
         }
     }
     if (toDest.length > 0) {
         if (dest === "trash") {
-            player.trashCards.push(...toDest)
+            putToTrash(state, holderPid, toDest)
             notifyCardsPutToTrashByEffect(state, holderPid, toDest.map((cardId) => ({ cardId, from: "tegamoto" as const })))
         } else {
             player.excludedCards.push(...toDest)

@@ -16,8 +16,9 @@ import { takeNexusOffField } from "./nexusZone"
 import { resolveOwnSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { notifyOwnGrandwalkerDestroyed } from "./grandwalkerDestroyedSummon"
 import { byOpponentEffectOf, isOwnEffectsSuppressedByRemoval } from "./removal"
-import { collectNexusLeaveRebirths, notifyTrashGained } from "./rebirth"
+import { collectNexusLeaveRebirths } from "./rebirth"
 import { ownDestroyedByOpponentHandItems, ownNexusDestroyedHandItems } from "./tenseiHandSummon"
+import { putToTrash } from "./zones/trash"
 
 // ネクサスを破壊する。破壊耐性（nexusIndestructible）で不発なら false（呼び出し側はカウント・ドロー処理の可否を判定する）。
 // after＝破壊がコミットで確定したときにだけ解決するアクション（「相手のネクサスを破壊したときドローする」等。
@@ -212,8 +213,7 @@ export function commitPendingNexusDestruction(
     const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true })
     delete inst.waiting
     if (left === undefined) return false
-    player.trashCards.push(zoneCardId(inst))
-    notifyTrashGained(state, ownerPid, [zoneCardId(inst)])
+    putToTrash(state, ownerPid, zoneCardId(inst))
     if (soulToReserve) resolveOwnSoulCoreToReserveHandItems(state, [ownerPid])
     return true
 }

@@ -25,12 +25,12 @@ import { resolveMoveCardsDownToOrLess } from "./moveCardsDownTo"
 import { summonVoidToll, voidTollPayable } from "../../../../shared/rules/summonToll"
 import { suppressionContextFromEffect } from "../../../../shared/rules/summonSuppression"
 import { placeDenial, summonDenial } from "../summonGate"
-import { notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
+import { notifyHandDiscardedByEffect, payCost, recordTimed, summonFreeFromHandIndex, summonFreeFromTegamotoIndex, summonFreeFromTrashIndex } from "../EffectModules"
 import { notifyOwnFieldMagicPlaced, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { notifyCardsPutToTrashByEffect } from "../zones/putToTrash"
 import { commitTegamotoDiscardOrExclude } from "../zones/tegamotoLeave"
 import { excludeCardsFromHand } from "../zones/handExclude"
-import { handGainCapRemaining, handGainDenial, pushHandAndRecord } from "../handGate"
+import { handGainCapRemaining, handGainDenial } from "../handGate"
 import { tryReplaceSelfHandGainWithLife } from "../selfHandGainReplace"
 import { canDiscardHand } from "../../../../shared/rules"
 import { effectiveCost, validatePaySources } from "../RuleValidator"
@@ -60,6 +60,8 @@ import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonP
 import { askKeywordSummonPayRewrite, shinkaPayRewrite } from "../keywords/keywordSummonPayRewrite"
 import type { MoveCards } from "./moveCardsCandidates"
 import { isSummonMove, isPaidMove, directCombineHosts, distinctColorsAssignable, sameCostViableCosts, zoneOf, zoneLabel, carry, skipLabelOf, effectiveFrom, zoneCardCost, optionalEffectSummonPay, noteOptionalEffectSummonCost, cardPickZone, moveCardCandidates, sameNameOnField, moveCardsPayable, viaSoryo, affordable, fieldCoresSpendable } from "./moveCardsCandidates"
+import { takeFromHand, takeManyFromHand, addToHand } from "../zones/hand"
+import { putToTrash } from "../zones/trash"
 
 // 「〜できる」の召喚・配置は、支払いの選択待ちで「しない」を選べる。declinable はカードを選ぶ段階を変えずにこれだけを付けるデータの印
 // （効果全体の optional は支払いまで届かず、選ぶ段階を任意にする optional/upTo を足すと、確認のあとにもう一度選ばせることになった。2026-11-28）
@@ -75,26 +77,28 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (cardId === undefined) return false
     const card = getCard(cardId)
     if (action.dest === "deckTop" && action.alsoFrom !== undefined) {
-        zone.splice(j, 1)
-        if (effectiveFrom(action) === "hand") queueHandReduced(state, pid, 1)
+        if (effectiveFrom(action) === "hand") takeFromHand(state, pid, j)
+        else zone.splice(j, 1)
         player.deck.unshift(cardId)
         onDeckInsertAt(player, 0, 1)
         log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}の「${card.name}」をデッキの上に戻した。`)
         return true
     }
     if (action.dest === "trash" && action.from === "hand") {
-        zone.splice(j, 1)
+        if (effectiveFrom(action) === "hand") takeFromHand(state, pid, j)
+        else zone.splice(j, 1)
         if (effectiveFrom(action) === "tegamoto") {
             const res = commitTegamotoDiscardOrExclude(state, pid, ctx.owner, "trash", [{ cardId, faceDown: false }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
             if (res.committed.length > 0) log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}から${card.name}を破棄した。`)
             return true
         }
-        player.trashCards.push(cardId)
+        putToTrash(state, pid, cardId)
         log(state, `${player.name}は${zoneLabel(effectiveFrom(action))}から${card.name}を破棄した。`)
         return true
     }
     if (action.dest === "excluded") {
-        zone.splice(j, 1)
+        if (effectiveFrom(action) === "hand") takeFromHand(state, pid, j)
+        else zone.splice(j, 1)
         if (effectiveFrom(action) === "tegamoto") {
             const res = commitTegamotoDiscardOrExclude(state, pid, ctx.owner, "excluded", [{ cardId, faceDown: false }], sourceName, { srcColors: ctx.srcColors, srcType: ctx.srcType })
             if (res.committed.length > 0) log(state, `${state.players[ctx.owner].name}は${player.name}の${zoneLabel(effectiveFrom(action))}の${card.name}をゲームから除外した。`)
@@ -234,9 +238,11 @@ function sendOne(ctx: ActionCtx, action: MoveCards, pid: PlayerId, j: number, ho
     if (action.dest === "placeNexus" && action.pay === "fieldCoresOnly") return deployByFieldCores(ctx, pid, zone, j, action.from === "hand" ? "hand" : "trash")
     // 配置／使用：オープンしたカードと同じ送り先の処理に渡す
     if (card.type !== (action.dest === "cast" ? "magic" : "nexus") || !affordable(state, pid, action, cardId, false, ctx.self)) return false
-    zone.splice(j, 1)
-    if (zone === player.deck) onDeckRemoveAt(player, j, 1)
-    if (zone === player.hand) queueHandReduced(state, pid, 1)
+    if (zone === player.hand) takeFromHand(state, pid, j)
+    else {
+        zone.splice(j, 1)
+        if (zone === player.deck) onDeckRemoveAt(player, j, 1)
+    }
     ctx.resolve({ type: "revealApplyOne", cardId, srcPid: pid, dest: action.dest === "cast" ? "cast" : "placeNexus", ...((action.dest === "placeNexus" || action.dest === "summonOrPlace") && isEffectPayPaid(action.pay) ? { pay: action.pay } : {}), ...(action.keywordResolvedRecord ? { keywordResolvedRecord: action.keywordResolvedRecord } : {}), ...declinableOf(action) })
     return true
 }
@@ -307,8 +313,8 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
             log(state, `${sourceName}：${card.name}のコストを支払えないため発動しなかった。`)
             return false
         }
-        zone.splice(j, 1)
-        if (fromHand) queueHandReduced(state, pid, 1)
+        if (fromHand) takeFromHand(state, pid, j)
+        else zone.splice(j, 1)
         beginMagicUse(state, pid, cardId)
         log(state, `${player.name}は${fromLabel}${card.name}を使用する。（コスト${cost}）`)
         payMagicCostThenResolve(state, pid, cardId, cost, { type: "useMagicCard", cardId, timing, paidCost: true, inUse: true, ...(fromHand ? { fromHand: true as const } : {}) }, { decline: { magicReturn: { cardId, to: fromHand ? "hand" : "trash" } } })
@@ -319,8 +325,8 @@ function castWithCost(ctx: ActionCtx, pid: PlayerId, from: import("../../types/m
         log(state, `${sourceName}：${card.name}のコストを支払えないため発動しなかった（${payError}）。`)
         return false
     }
-    zone.splice(j, 1)
-    if (fromHand) queueHandReduced(state, pid, 1)
+    if (fromHand) takeFromHand(state, pid, j)
+    else zone.splice(j, 1)
     const { soulTrashed } = payCostWithSoul(state, pid, cost, ctx.paySources, 0, ctx.paySoulCoreFromReserve)
     if (soulTrashed) ctx.notifySoulCoreTrashed?.(pid)
     const paidWithSoulCore = ctx.paySoulCoreFromReserve === true || ctx.paySources?.some((s) => s.includeSoulCore === true) === true
@@ -353,7 +359,6 @@ function moveOneAtATime(ctx: ActionCtx, action: MoveCards, cands: number[]): voi
             const doneFrom = action.doneFrom ?? done.map(() => action.from)
             const handDone = done.filter((_, i) => doneFrom[i] === "hand")
             if (handDone.length > 0) {
-                queueHandReduced(state, pid, handDone.length)
                 commitDiscardedHandCards(state, pid, handDone, { effectOwnerPid: ctx.owner, srcType: ctx.srcType, srcInstanceId: ctx.srcInstanceId, sourceCardId: ctx.sourceCardId, toTegamotoByField: false, tryFreeSummon: false, alreadyInTrash: true })
             }
         }
@@ -601,7 +606,7 @@ function moveRevealed(ctx: ActionCtx, action: MoveCards): void {
                     if (!mod.optional || !state.interactiveTargets || ctx.chosenOption === destLabel) {
                         const rest = zone.cardIds.filter((id) => !matching.includes(id))
                         if (rest.length > 0) {
-                            state.players[zone.pid].trashCards.push(...rest)
+                            putToTrash(state, zone.pid, rest)
                             action.keywordResolvedRecord?.trashedCardIds.push(...rest)
                             log(state, `${state.players[zone.pid].name}は残り${rest.length}枚をトラッシュに置いた。`)
                             notifyCardsPutToTrashByEffect(state, zone.pid, rest.map((cardId) => ({ cardId, from: "revealed" as const })))
@@ -1538,7 +1543,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 revealedImmune.push(cardId)
                 continue
             }
-            player.hand.splice(pick, 1)
+            takeFromHand(state, zonePid, pick)
             if (action.dest === "deckTop") {
                 player.deck.unshift(cardId)
                 onDeckInsertAt(player, 0, 1)
@@ -1554,7 +1559,6 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
         recordMoved(state, movedIds)
         if (movedIds.length > 0) {
             log(state, `${sourceName}：${player.name}の手札${movedIds.length}枚を内容を見ないでデッキの${action.dest === "deckTop" ? "上" : "下"}に戻した。`)
-            queueHandReduced(state, zonePid, movedIds.length)
         }
         return
     }
@@ -1603,11 +1607,14 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             return
         }
         const movedIds = order.map((j) => zone[j]!)
-        for (const j of [...order].sort((a, b) => b - a)) {
-            zone.splice(j, 1)
-            if (zone === player.deck) onDeckRemoveAt(player, j, 1)
+        if (zone === player.hand) {
+            takeManyFromHand(state, zonePid, order)
+        } else {
+            for (const j of [...order].sort((a, b) => b - a)) {
+                zone.splice(j, 1)
+                if (zone === player.deck) onDeckRemoveAt(player, j, 1)
+            }
         }
-        if (zone === player.hand && movedIds.length > 0) queueHandReduced(state, zonePid, movedIds.length)
         recordMoved(state, movedIds)
         const names = `「${movedIds.map((id) => getCard(id).name).join("、")}」`
         if (toDeck) {
@@ -1640,7 +1647,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
                 log(state, `${player.name}は手札${names}を破棄した。`)
                 commitDiscardedHandCards(state, zonePid, movedIds, { effectOwnerPid: owner, srcType: ctx.srcType, srcInstanceId: ctx.srcInstanceId, sourceCardId: ctx.sourceCardId, toTegamotoByField: false, tryFreeSummon: false })
             } else {
-                player.trashCards.push(...movedIds)
+                putToTrash(state, zonePid, movedIds)
                 log(state, `${player.name}は手札${names}を破棄した。`)
             }
             return
@@ -1699,9 +1706,7 @@ const moveCardsHandler: ActionHandler<"moveCards"> = (ctx, action) => {
             pushHandFromTrashWithSummonOffer(state, zonePid, movedIds, owner, ctx.srcColors)
             return
         }
-        pushHandAndRecord(state, zonePid, movedIds)
-        log(state, `${player.name}は${names}を${zoneLabel(fromZone)}から手札に戻した。`)
-        notifyHandGained(state, zonePid, movedIds.length)
+        addToHand(state, zonePid, movedIds, { gate: "checked", recordEffectGain: true, beforeNotify: () => log(state, `${player.name}は${names}を${zoneLabel(fromZone)}から手札に戻した。`) })
     }
 
     // F51-22（BS51-060・Q8102・Q29881）：手札が downToOrLess 枚以下になるように非公開で選んだ順でデッキの下に戻す

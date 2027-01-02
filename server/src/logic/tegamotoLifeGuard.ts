@@ -11,7 +11,6 @@ import { matchesPick } from "../../../shared/rules/cardPick"
 import { noteCoverage } from "../../../shared/coverage"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { onDeckRemoveTop } from "./zones/deckFaceUp"
-import { notifyTrashGained } from "./rebirth"
 import { effectiveCost, zoneCardCostAs } from "../../../shared/cost"
 import { battlers, effectSources, hostsOf, handCardBanned, tegamotoCardsBanned, trashCardEffectsDisabled, zoneSpiritEffectsDisabled, flashUseDenial, timedContentsFor, timedFlashLocked } from "../../../shared/rules"
 import { isEffectPayPaid, resolveEffectPay } from "../../../shared/rules/effectPay"
@@ -37,12 +36,13 @@ import { placeMagicCardOnField } from "./zones/fieldMagic"
 import { summonDenial } from "./summonGate"
 import { requestChoice } from "./targeting"
 import { millAllowed, millDeck } from "./zones/mill"
-import { takeFromTrash, trashTakeableByEffect } from "./zones/trash"
+import { putToTrash, takeFromTrash, trashTakeableByEffect } from "./zones/trash"
 import { tryLifeLossRevealGuard } from "./lifeGate"
 import { tryOfferHandUseNegate } from "./magic/negate"
 import { negateBurstActivation } from "./burstNegate"
 import { burstActivationBlockedFor, declareBurst } from "./keywords/burst"
 import { resolveAction } from "./EffectModules"
+import { takeFromHand } from "./zones/hand"
 
 const DECLINE_DISCARD = "破棄しない（ライフを減らす）"
 const DECLINE_USE = "使わない（ライフを減らす）"
@@ -463,7 +463,7 @@ function applyGuardCandidate(
             return { kind: "asked" }
         }
         noteCoverage(c.effect, "freeMagicOnLifeLoss")
-        player.hand.splice(c.index, 1)
+        takeFromHand(state, targetPid, c.index)
         log(state, `${player.name}は手札の${c.name}をコストを支払わずに使用した。`)
         useMagicByEffect(state, targetPid, cardId, "flash", false, undefined, false, undefined, undefined, true)
         return { kind: "usedMagic" }
@@ -481,7 +481,7 @@ function applyGuardCandidate(
         const effect = data.effects.find((e) => e.kind === "tegamotoLifeDamageGuard")
         if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")
         player.tegamoto.splice(c.index, 1)
-        player.trashCards.push(cardId)
+        putToTrash(state, targetPid, cardId)
         log(state, `${player.name}は手元の${data.name}を破棄し、効果によるライフの減少を防いだ。`)
         notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "tegamoto" }])
         return { kind: "guarded" }
@@ -494,8 +494,7 @@ function applyGuardCandidate(
         if (effect) noteCoverage(effect, "tegamotoLifeDamageGuard")
         player.field.magics.splice(player.field.magics.indexOf(inst), 1)
         const zid = zoneCardId(inst)
-        player.trashCards.push(zid)
-        notifyTrashGained(state, targetPid, [zid])
+        putToTrash(state, targetPid, zid)
         log(state, `${player.name}はフィールドの${data.name}を破棄し、効果によるライフの減少を防いだ。`)
         return { kind: "guarded" }
     }
@@ -601,8 +600,8 @@ function applyGuardCandidate(
             if (res === "negated") return { kind: "proceed" }
         }
         noteCoverage(c.effect, "beforeOwnLifeDamagedFromHand")
-        player.hand.splice(c.index, 1)
-        player.trashCards.push(cardId)
+        takeFromHand(state, targetPid, c.index)
+        putToTrash(state, targetPid, cardId)
         notifyCardsPutToTrashByEffect(state, targetPid, [{ cardId, from: "hand" }])
         if (c.effect.reduceBy !== undefined) {
             const nextLoss = Math.max(0, currentLoss - c.effect.reduceBy)
@@ -1221,7 +1220,7 @@ export const freeMagicOnLifeLossUseHandler: ActionHandler<"freeMagicOnLifeLossUs
     const data = getCard(action.cardId)
     const effect = data.effects.find((e): e is Extract<EffectDef, { kind: "freeMagicOnLifeLoss" }> => e.kind === "freeMagicOnLifeLoss")
     if (effect) noteCoverage(effect, "freeMagicOnLifeLoss")
-    player.hand.splice(index, 1)
+    takeFromHand(state, action.pid, index)
     log(state, `${player.name}は手札の${data.name}をコストを支払わずに使用した。`)
     useMagicByEffect(state, action.pid, action.cardId, "flash", false, undefined, false, undefined, undefined, true)
 }

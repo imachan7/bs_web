@@ -11,7 +11,6 @@ import { currentLevel, findBattler, findNexus, getCard, log, pushResumeFrames, s
 import { canPayDiscardUnderOne, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, maxPayableReviveAction, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startRevivePickManyPayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, canPayOwnLifeOneToTrash, kourinStackCandidates, payOwnLifeOneToSelf, payOwnLifeOneToTrash } from "./reviveCostHelpers"
 import { suspendBouncePickManyBodies } from "./revivePickMany"
 import { ownHandDiscardModFor } from "./actions/drawDiscard"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { canPayCoresToLeaving, startCoresToLeaving } from "./reviveCoreDistribute"
 import { alsoOnReturnCovers, findReviveOnReturnStay, reviveOnReturnStay } from "./bounceGate"
@@ -21,6 +20,8 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import { destroyCombinedBrave } from "./brave"
 import { destroyNexus, destroySpirit } from "./removal"
 import { destroyDenial } from "./destroyGate"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type ReviveEffect = Extract<EffectDef, { kind: "reviveOnDestroy" }>
 
@@ -131,10 +132,9 @@ function payBounceStayCost(state: GameState, ownerPid: PlayerId, inst: CardInsta
         const index = chosenCardIndex !== undefined && indices.includes(chosenCardIndex) ? chosenCardIndex : chosenCardIndex === undefined ? indices[indices.length - 1] : undefined
         if (index === undefined) return false
         const player = state.players[ownerPid]
-        const cardId = player.hand.splice(index, 1)[0]!
-        player.trashCards.push(cardId)
+        const cardId = takeFromHand(state, ownerPid, index)!
+        putToTrash(state, ownerPid, cardId)
         log(state, `${player.name}は手札の${getCard(cardId).name}を破棄した。`)
-        queueHandReduced(state, ownerPid, 1)
         notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "hand" }])
         return true
     }

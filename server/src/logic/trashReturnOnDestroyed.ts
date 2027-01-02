@@ -7,6 +7,7 @@ import type { CardInstance, GameState, PlayerId } from "../type"
 import { getCard, log } from "./GameState"
 import { takeFromTrash } from "./zones/trash"
 import { handGainDenial } from "./handGate"
+import { addToHand } from "./zones/hand"
 
 export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: PlayerId, destroyed: CardInstance, byOpponent: boolean): void {
     if (!byOpponent) return
@@ -20,7 +21,6 @@ export function returnTrashOnOwnKeywordSpiritDestroyed(state: GameState, pid: Pl
         if (handGainDenial(state, { pid, from: "trash", cause: "effect", cardId: cardId })) continue
         noteCoverage(hit, "trashReturnOnOwnKeywordSpiritDestroyed")
         if (takeFromTrash(state, pid, i, { effectOf: pid, sourceCardId: cardId }) === null) continue
-        player.hand.push(cardId)
-        log(state, `トラッシュの${card.name}は手札に戻った。`)
+        addToHand(state, pid, [cardId], { gate: "checked", effectPid: pid, beforeNotify: () => log(state, `トラッシュの${card.name}は手札に戻った。`) })
     }
 }

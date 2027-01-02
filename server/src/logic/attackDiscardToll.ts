@@ -6,7 +6,9 @@
 import { attackHandDiscardRequirement } from "../../../shared/rules"
 import type { CardInstance, GameState, PaySource, PlayerId } from "../type"
 import { getCard, log, suspend } from "./GameState"
-import { notifyHandDiscardedByEffect, queueHandReduced } from "./fieldEventTriggers"
+import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 export interface AttackDiscardResume {
     mode: "attack" | "activate"
@@ -89,14 +91,13 @@ export function applyAttackDiscardToll(
     for (const idx of valid) {
         const cardId = player.hand[idx]!
         discarded.push(cardId)
-        player.trashCards.push(cardId)
+        putToTrash(state, pid, cardId)
         log(state, `${player.name}はアタックのため手札の${getCard(cardId).name}を破棄した。`)
     }
     for (const idx of [...valid].sort((a, b) => b - a)) {
-        player.hand.splice(idx, 1)
+        takeFromHand(state, pid, idx)
     }
     if (discarded.length > 0) {
-        queueHandReduced(state, pid, discarded.length)
         notifyHandDiscardedByEffect(state, pid, discarded, null)
     }
 }

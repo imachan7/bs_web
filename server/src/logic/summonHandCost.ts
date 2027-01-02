@@ -2,8 +2,9 @@
 import { noteCoverage } from "../../../shared/coverage"
 import type { CardData, EffectAction, GameState, PlayerId } from "../type"
 import { getCard, log, suspend } from "./GameState"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
+import { takeManyFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 export function summonHandCostNeed(card: CardData): { count: number; cardType?: CardData["type"]; exclude: boolean } | null {
     const extra = card.effects.find((e) => e.kind === "summonExtraDiscard")
@@ -25,7 +26,7 @@ export function putSummonExtraCost(state: GameState, pid: PlayerId, card: CardDa
     const exclude = summonHandCostNeed(card)?.exclude === true
     const names = ids.map((id) => getCard(id).name).join("、")
     if (exclude) player.excludedCards.push(...ids)
-    else player.trashCards.push(...ids)
+    else putToTrash(state, pid, ids)
     log(state, `${player.name}は召喚の追加コストとして手札の${names}を${exclude ? "ゲームから除外した" : "破棄した"}。`)
     // 効果文に書かれた「召喚するとき、手札を破棄する」は効果による破棄（「〜を破棄することで」と同じ。#2196）
     if (!exclude) notifyCardsPutToTrashByEffect(state, pid, ids.map((cardId) => ({ cardId, from: "hand" as const })))
@@ -35,10 +36,8 @@ export function putSummonExtraCost(state: GameState, pid: PlayerId, card: CardDa
 export function applySummonHandCost(state: GameState, pid: PlayerId, card: CardData, indices?: readonly number[]): void {
     const need = summonHandCostNeed(card)
     if (need === null) return
-    const hand = state.players[pid].hand
     const picked = indices ?? summonHandCostCandidates(state, pid, card).slice(-need.count)
-    const ids = [...picked].sort((a, b) => b - a).flatMap((i) => hand.splice(i, 1))
-    queueHandReduced(state, pid, ids.length)
+    const ids = takeManyFromHand(state, pid, [...picked].sort((a, b) => b - a))
     putSummonExtraCost(state, pid, card, ids)
 }
 

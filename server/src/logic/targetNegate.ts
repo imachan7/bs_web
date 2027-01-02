@@ -22,6 +22,8 @@ import { exhaustSpirit } from "./state/exhaust"
 import { requestCardChoice, requestChoice } from "./targeting"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
 import { handGainDenial } from "./handGate"
+import { takeManyFromHand, addToHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 // targetNegateByHandDiscard の1エントリが、この対象化に効くか（払えるかは見ない）。bySourceType(s) を省くと相手の全種別の効果
 function negateEntryMatches(
@@ -299,10 +301,10 @@ export function tryPayableTargetNegate(
                 for (const idx of chosen) {
                     const [cardId] = player.tegamoto.splice(idx, 1)
                     if (cardId !== undefined) {
-                        player.hand.push(cardId)
                         returned.push(cardId)
                     }
                 }
+                addToHand(state, targetOwnerPid, returned, { gate: "checked" })
                 const names = returned.map((id) => getCard(id).name).join("、")
                 log(
                     state,
@@ -320,8 +322,9 @@ export function tryPayableTargetNegate(
             }
             noteCoverage(effect, "targetNegateByHandDiscard")
             if (effect.oncePerTurn) markOnceUsed(state, targetOwnerPid, source, effect, "triggeredUsedTurn")
-            const discarded = player.hand.splice(player.hand.length - effect.discardCount, effect.discardCount)
-            player.trashCards.push(...discarded)
+            const start = Math.max(0, player.hand.length - effect.discardCount)
+            const discarded = takeManyFromHand(state, targetOwnerPid, Array.from({ length: player.hand.length - start }, (_, k) => start + k))
+            putToTrash(state, targetOwnerPid, discarded)
             notifyCardsPutToTrashByEffect(state, targetOwnerPid, discarded.map((cardId) => ({ cardId, from: "hand" as const })))
             log(
                 state,

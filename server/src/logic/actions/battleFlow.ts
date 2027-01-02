@@ -53,6 +53,7 @@ import { interceptActionTaxNegate } from "../actionTaxNegate"
 import { keywordSummonPayRewrite } from "../../../../shared/rules/keywordSummonPayRewrite"
 import { askKeywordSummonPayRewrite } from "../keywords/keywordSummonPayRewrite"
 import { vacateBurst } from "../burstSlot"
+import { takeFromHand } from "../zones/hand"
 
 const funsaiOnBlockHandler: ActionHandler<"funsaiOnBlock"> = (ctx) => {
     const { state, owner, self } = ctx
@@ -485,7 +486,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                 return false
             }
             if (placeCores === undefined && askSummonCores(state, owner, getCard(cardId), 0, { ...action, deployIndex: idx })) return true
-            if (zone === "hand") zoneCards.splice(idx, 1)
+            if (zone === "hand") takeFromHand(state, owner, idx)
             else if (takeFromTrash(state, owner, idx, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) === null) return false
             const maintain = placeCores ?? summonMinCores(state, owner, getCard(cardId))
             // 選んだ数はリザーブから置く。選ばない経路は従来どおり（リザーブを減らさない）
@@ -574,7 +575,7 @@ const deployNexusHandler: ActionHandler<"deployNexus"> = (ctx, action) => {
                     for (const entry of zoneEntries) {
                         if (zone === "hand") {
                             if (player.hand[entry.index] === entry.cardId) {
-                                player.hand.splice(entry.index, 1)
+                                takeFromHand(state, owner, entry.index)
                                 removed.add(entry)
                             }
                         } else if (takeFromTrash(state, owner, entry.index, { effectOf: owner, sourceCardId: ctx.sourceCardId ?? self?.cardId ?? null }) === entry.cardId) {

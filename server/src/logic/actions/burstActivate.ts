@@ -9,6 +9,7 @@ import { matchesPick } from "./revealAction"
 import { zoneCardCostAs } from "../../../../shared/cost"
 import { randomId } from "../../../../shared/randomId"
 import type { EffectDef, GameState } from "../../type"
+import { queueHandReduced, restoreHandCardAt, takeFromHand } from "../zones/hand"
 
 function hasKidoBurstRemovedCounter(value: unknown): boolean {
     if (value === null || typeof value !== "object") return false
@@ -265,13 +266,14 @@ const activateBurstIgnoringConditionHandler: ActionHandler<"activateBurstIgnorin
             requestActivationConfirm(state, owner, `${sourceName}：${getCard(cardId).name}のバーストを、バースト条件を無視して発動しますか？`, { ...action, handIndex: idx, confirmed: true }, self, undefined, { sourceCardId })
             return
         }
-        player.hand.splice(idx, 1)
+        takeFromHand(state, owner, idx, { noReduceReason: "tempProxy" })
         const trackId = needsTrack ? randomId() : undefined
         if (!activateBurstCard(state, owner, cardId, "hand", true, false, action.via, action.targetAll, ctx.srcType, treatLifeFor(cardId), trackId)) {
-            player.hand.splice(idx, 0, cardId)
+            restoreHandCardAt(state, owner, idx, cardId)
             log(state, `${sourceName}：${getCard(cardId).name}は発動を禁じられているため発動できなかった。`)
             return
         }
+        queueHandReduced(state, owner, 1)
         runThen(cardId, trackId)
         return
     }

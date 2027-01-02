@@ -4,7 +4,6 @@
 import { FROM_HAND, tegamotoUseFrom, type UseFrom } from "../../../../shared/rules/handCardTax"
 import { flashEffectDenied } from "../../../../shared/rules/flashUse"
 import { chargeEffectFlashUse } from "../flashUseTax"
-import { notifyTrashGained } from "../rebirth"
 import { accelEffectiveColors, findAccelFreeGrant, handAbilityEffectiveCost, hasMagicBanAll, oncePerTurnMagicLimitReached, zoneCardCostAs } from "../../../../shared/cost"
 import { noteCoverage } from "../../../../shared/coverage"
 import { accelNeedsCostDenial, accelOf, isTrashCardProtected, battlers, trashCardEffectsDisabled } from "../../../../shared/rules"
@@ -18,14 +17,14 @@ import { payCostWithSoul, refreshLevelAsOverrides, requestCardChoice, requestCho
 import { returnSpiritToTegamoto } from "../bounce"
 import { getCard, log, opponentOf, suspend } from "../GameState"
 import { withEffectTax } from "../effectTax"
-import { queueHandReduced } from "../fieldEventTriggers"
-import { takeFromTrash } from "../zones/trash"
+import { putToTrash, takeFromTrash } from "../zones/trash"
 import { resolveMagic } from "../magic/cast"
 import { beginMagicUse, finishMagicUseOrDefer } from "../magic/inUse"
 import { afterHandNegateSummon, findMagicNegateSource, magicNegateChoiceSource, magicNegateOptions, magicNegateSourceName, payMagicNegate } from "../magic/negate"
 import { bindMagicUseId } from "../magic/usedTriggers"
 import { lastMovedOf, recordAccelUsed, recordOncePerTurnByName } from "../record"
 import { repeatAccelAfter, takeAccelGrants } from "./accel"
+import { takeFromHand } from "../zones/hand"
 
 export type AccelUseFrom = "hand" | "trash" | "revealed" | "opponentTrash" | "field" | "tegamoto"
 export type { AccelUseAs, AccelUsePay, AccelUseAfter }
@@ -278,16 +277,14 @@ export function runAccelUse(
     const repeatSource = mode.as === "use" ? takeAccelGrants(state, pid, card, accelFree) : null
 
     if (mode.from === "hand") {
-        player.hand.splice(input.handIndex!, 1)
-        queueHandReduced(state, pid, 1)
+        takeFromHand(state, pid, input.handIndex!)
     } else if (mode.from === "trash" && mode.after === "asPrinted") {
         takeFromTrash(state, pid, input.handIndex!, "rule")
     } else if (mode.from === "revealed") {
         if (input.revealedIndex !== undefined) state.revealedCards?.cardIds.splice(input.revealedIndex, 1)
         // Q6757：発揮と同時に手元に置かずに破棄する（1枚に【アクセル】が2つあっても1つだけ発揮）
         if (mode.after === "trash") {
-            player.trashCards.push(cardId)
-            notifyTrashGained(state, pid, [cardId])
+            putToTrash(state, pid, cardId)
         }
     } else if (mode.from !== "trash" && mode.from !== "opponentTrash" && mode.from !== "field" && mode.from !== "tegamoto") {
         unknownCondition("runAccelUse.from", mode.from)

@@ -37,7 +37,7 @@ import { alsoOnReturnCovers } from "./bounceGate"
 import { destroyCombinedBrave } from "./brave"
 import { destroySpirit } from "./removal"
 import { withCoresGainedCount } from "./eventCards"
-import { fireFieldEventTriggers, queueHandReduced, type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
+import { fireFieldEventTriggers, type FieldEventExtraItem, type LifeLossCause } from "./fieldEventTriggers"
 import { canPayFreeSummonSurcharge } from "./summonSurcharge"
 import { matchesPick } from "./actions/revealAction"
 import { tryOfferHandUseNegate } from "./magic/negate"
@@ -53,6 +53,7 @@ import { unpayablePayReason } from "./actions/pay"
 import { targetableSpirits } from "./targeting"
 import { placeDenial, summonDenial } from "./summonGate"
 import { resistanceAgainst, resolveAction } from "./EffectModules"
+import { takeFromHand } from "./zones/hand"
 
 function effectPayPhrase(pay: EffectPay): string {
     if (pay === "free") return "コストを支払わずに"
@@ -1572,8 +1573,7 @@ export function useMainStepStartFreeMagic(state: GameState, pid: PlayerId, cardI
     player.reserve += normalMoved
     player.trashCores -= normalMoved
     const totalMoved = normalMoved + (soulMoved ? 1 : 0)
-    player.hand.splice(handIndex, 1)
-    queueHandReduced(state, pid, 1)
+    takeFromHand(state, pid, handIndex)
     log(state, `${player.name}はトラッシュのコア${totalMoved}個すべてをリザーブに置き、手札の${card.name}をコストを支払わずに使用した。`)
     const resume = { type: "useMagicCard" as const, cardId, timing: "flash" as const, paidCost: false, usedVia: "mainStepStart" as const, fromHand: true as const }
     const surcharge = payMagicFreeUseSurcharge(state, pid, card, resume)

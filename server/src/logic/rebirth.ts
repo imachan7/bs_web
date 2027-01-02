@@ -2,6 +2,8 @@
 // 既存の出来事の誘発列に、同じ持ち主の《転醒》を1項目へ束ねて並べる（Q1279：転醒は同時に使えない）。
 // コア移動は既存のコア操作（moveSoulCore／placeCores／takeCoresFromSpirit／moveSoulCoreWithTrigger）を通し、
 // 支払いは既存の pay を通す。裏返し本体は flip.ts の flipCard に任せる。
+import { noteLedger } from "./zoneLedger"
+import { registerTrashGainNotifier } from "./zones/trash"
 import type { CardData, CardInstance, EffectAction, GameState, OptionCard, PlayerId, RebirthCores, RebirthDef, RebirthOptionInfo, RebirthPay, RebirthWhen } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import type { ActionCtx, ActionHandler, ActionRegistry } from "./actions/types"
@@ -916,6 +918,7 @@ export function collectOpponentUsedMagicOrAccelRebirths(
 // 12（トラッシュにカードが増えた）：trashGained
 export function notifyTrashGained(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
     if (cardIds.length === 0 || state.winner) return
+    noteLedger("trashGained", pid, cardIds.length)
     notifyOwnTrashCardPlaced(state, pid, cardIds)
     if (state.winner) return
     const matched = matchFieldRebirths(state, pid, (self, when) => {
@@ -1507,3 +1510,5 @@ const handlers: Pick<ActionRegistry, "rebirthBundleInternal"> = {
 }
 
 export default handlers
+
+registerTrashGainNotifier(notifyTrashGained)

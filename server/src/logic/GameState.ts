@@ -61,7 +61,7 @@ import { DECK_RECIPES, TEST_DECK_RECIPES } from "../../../data/constants"
 // 反映されている）で安全に動作する。fireFieldEventTriggers（相手ドロー時の誘発）を draw() から
 // 呼ぶために必要
 import { revertAttackStepNexusAsSpirit } from "./PhaseManager"
-import { emitEvent, fireFieldEventTriggers, fireTrigger, notifyHandGained, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
+import { emitEvent, fireFieldEventTriggers, fireTrigger, refreshLevelAsOverrides, resolveAction } from "./EffectModules"
 // アタック時・ブロック時の集め直し（#1090）で、宣言時の収集をそのまま呼び直すため。
 // 双方とも関数宣言のみの相互参照（EffectModules と同じ理由で安全）
 import { collectAttackTriggers } from "./attackDeclared"
@@ -73,13 +73,14 @@ import { checkRegulation, NO_REGULATION, setBanlists, type Regulation } from "..
 import { startCoverageIfRequested } from "./coverageRecorder"
 import { applyDeckPolicy } from "./deckPolicy"
 import { drawHandTriggersSuppressedFor } from "../../../shared/rules/drawTriggerGate"
-import { handGainCapRemaining, handGainDenial, recordEffectHandGain } from "./handGate"
+import { handGainCapRemaining, handGainDenial } from "./handGate"
 import { opponentHandLimitFor } from "../../../shared/rules/handGate"
 import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 // 共有ルール層（shared/）へ移設。currentLevel / countSymbols は本ファイル経由で多数 import されているため
 // 再エクスポートで名前を残す
 import { attackStepEndBlockedByEffect } from "../../../shared/rules/attackStepGate"
 import { battlers, bravesOf, countSymbols, currentLevel, effectDrawCapFor, hasGlobalConstraint, timedPlayerRules } from "../../../shared/rules"
+import { addToHand } from "./zones/hand"
 export { countSymbols, currentLevel }
 
 // ---- カードマスターデータの読み込み ----
@@ -609,9 +610,7 @@ export function returnTrashCardToHand(state: GameState, pid: PlayerId, cardId: s
         markOnceNameUsed(state, pid, cardId, onceEffectId)
     }
     if (takeFromTrash(state, pid, index, { effectOf: pid, sourceCardId: cardId }) === null) return
-    player.hand.push(cardId)
-    log(state, `${getCard(cardId).name}はトラッシュから手札に戻った。`)
-    notifyHandGained(state, pid, 1)
+    addToHand(state, pid, [cardId], { gate: "checked", beforeNotify: () => log(state, `${getCard(cardId).name}はトラッシュから手札に戻った。`) })
 }
 
 // 複数の効果／アクションを**順に解決する**共通形（docs/design/RESUME_STACK.md §9）。
@@ -1246,6 +1245,7 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         log(state, `${player.name}はデッキが${nth}枚に満たないため、${nth}枚目を引けなかった。`)
         return
     }
+    const drawn: string[] = []
     for (let i = 0; i < count; i++) {
         const cardId =
             nth !== undefined
@@ -1262,63 +1262,51 @@ export function draw(state: GameState, pid: PlayerId, count: number, fromDrawSte
         if (nth !== undefined) onDeckRemoveAt(player, nth - 1, 1)
         else if (fromBottom === true) onDeckRemoveAt(player, player.deck.length, 1)
         else onDeckRemoveTop(player, 1)
-        player.hand.push(cardId)
+        drawn.push(cardId)
     }
     if (count === 0) return
-    state.drawCount = { p1: 0, p2: 0, ...state.drawCount, [pid]: (state.drawCount?.[pid] ?? 0) + count }
-    // 1回の発揮で引いた枚数を記録する（opponentEffectDrawCap の上限判定用。effectId ごとに数える）。
-    // デッキ切れで実際に引けた枚数（count はループで切り詰め済み）で数える
-    if (effectId !== undefined) {
-        const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
-        byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
-    }
-    if (!fromDrawStep) {
-        recordEffectHandGain(state, pid, count)
-        recordEffectDraw(state, pid, count)
-    }
-    log(state, `${player.name}は${count}枚ドローした。`)
-    emitEvent(state, { type: "draw", pid, count })
-    // フィールドイベント誘発「相手がドローしたとき」：ドローしたpidの相手側（opponentOf(pid)）の
-    // フィールドから発火する（シダフクロウ＝「相手がドローするとき、このスピリットは回復する」）。
-    // 注意（無限ループ）: ここで発火するactionがdrawを含むカードがあると、
-    // draw→誘発→draw→…と再帰する恐れがある。現対象カード（シダフクロウ）は refresh{target:"self"} のみのため
-    // 安全。将来opponentDrewにdrawを組み合わせる場合は無限再帰が起きないか設計時に確認すること。
-    // 対戦開始時の初期手札はdeck.spliceで直接配られdraw()を経由しないため、
-    // フィールド未初期化での呼び出しは発生しない（createPlayerがfield.spirits/nexusesを
-    // 同期的に初期化済みでもあり、fireFieldEventTriggersはフィールドが空でも安全に何もしない）。
-    // eventCount=count：repeatPerCount指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
-    // （BS08マンゴース：相手がドローしたカード1枚につき系統「剣獣」を1体回復）
     const causeType = !fromDrawStep ? (sourceType ?? state.currentEffectSource?.type) : undefined
     const causeExtraTypes = !fromDrawStep ? (extraSourceTypes ?? (sourceType === undefined || state.currentEffectSource?.type === sourceType ? state.currentEffectSource?.extraSourceTypes : undefined)) : undefined
     const causePid = !fromDrawStep ? state.currentEffectSource?.pid : undefined
     // F5253-11（BS52-052 Lv2）：自分の青1色スピリットの効果ドロー時、相手の「ドローしたとき/手札が増えたとき」効果を発揮させない（バーストは止めない Q8233・耐性貫通 Q8234）
     const suppressedPid = !fromDrawStep ? drawHandTriggersSuppressedFor(state, causePid, causeType, causeExtraTypes, state.currentEffectSource?.colors) : undefined
-    if (suppressedPid !== opponentOf(pid)) {
-        fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
-    }
-    // フィールドイベント誘発「自分がドローしたとき」（BS24-088万本槍の古戦場Lv2・BS41-X02黒龍神ゼオ・デュラム）。
-    // eventCount=count：repeatPerCount 指定のエントリが「ドローしたカード1枚につき」を表現できるようにする
-    // （repeatPerCount を書かない BS24-088 は1回のドローで複数枚引いても発火は1回。Q22566）。opponentDrew と同じ再帰注意がここにも当てはまる
-    if (suppressedPid !== pid) {
-        fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
-    }
-    // フィールドイベント誘発「相手が**効果で**ドローしたとき」（ドローステップの枚数増減は含まない。#26。BS13-067光導く巨塔Lv2・BS35-078）
-    if (!fromDrawStep && suppressedPid !== opponentOf(pid)) {
-        fireFieldEventTriggers(
-            state,
-            opponentOf(pid),
-            "opponentDrewByEffect",
-            undefined,
-            undefined,
-            undefined,
-            count,
-            causeType !== undefined ? { ...(causePid !== undefined ? { causePid } : {}), causeType, ...(causeExtraTypes !== undefined ? { causeExtraTypes: [...causeExtraTypes] } : {}) } : undefined,
-        )
-    }
-    if (!fromDrawStep) notifyUnsealDraw(state)
-    // フィールドイベント誘発「相手の手札にカードが加えられたとき」（犬人マードック／英雄の喪失）
-    const resolvedBurstForbiddenFor = typeof burstForbiddenFor === "function" ? burstForbiddenFor() : burstForbiddenFor
-    notifyHandGained(state, pid, count, undefined, resolvedBurstForbiddenFor, undefined, suppressedPid)
+    addToHand(state, pid, drawn, {
+        gate: "checked",
+        recordEffectGain: !fromDrawStep,
+        burstForbiddenFor,
+        suppressFieldTriggersFor: suppressedPid,
+        beforeNotify: () => {
+            state.drawCount = { p1: 0, p2: 0, ...state.drawCount, [pid]: (state.drawCount?.[pid] ?? 0) + count }
+            // 1回の発揮で引いた枚数を記録する（opponentEffectDrawCap の上限判定用。effectId ごとに数える）。
+            // デッキ切れで実際に引けた枚数（count はループで切り詰め済み）で数える
+            if (effectId !== undefined) {
+                const byEffect = (state.effectDrawnByUse ??= { drawnByEffect: {} }).drawnByEffect
+                byEffect[effectId] = { ...byEffect[effectId], [pid]: drawnBefore + count }
+            }
+            if (!fromDrawStep) recordEffectDraw(state, pid, count)
+            log(state, `${player.name}は${count}枚ドローした。`)
+            emitEvent(state, { type: "draw", pid, count })
+            if (suppressedPid !== opponentOf(pid)) {
+                fireFieldEventTriggers(state, opponentOf(pid), "opponentDrew", undefined, undefined, undefined, count)
+            }
+            if (suppressedPid !== pid) {
+                fireFieldEventTriggers(state, pid, "ownDrew", undefined, undefined, undefined, count)
+            }
+            if (!fromDrawStep && suppressedPid !== opponentOf(pid)) {
+                fireFieldEventTriggers(
+                    state,
+                    opponentOf(pid),
+                    "opponentDrewByEffect",
+                    undefined,
+                    undefined,
+                    undefined,
+                    count,
+                    causeType !== undefined ? { ...(causePid !== undefined ? { causePid } : {}), causeType, ...(causeExtraTypes !== undefined ? { causeExtraTypes: [...causeExtraTypes] } : {}) } : undefined,
+                )
+            }
+            if (!fromDrawStep) notifyUnsealDraw(state)
+        },
+    })
 }
 
 // コア数のみによる素のレベル判定（levelAsContinuous / levelOverrideThisTurn による上書きは無視する）。

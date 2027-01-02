@@ -17,6 +17,7 @@ import { flushSummonBatch, startSummonBatch, summonFromHandFreeCandidateMatches 
 import { withCounterHitCost } from "./counterHitCost"
 import { currentLevel, effectSources, handCardBanned, instBaseCost, isMagicCard } from "../../../shared/rules"
 import { entryActive } from "../../../shared/rules/effectStop"
+import { takeFromHand } from "./zones/hand"
 
 type CounterEntry = Extract<EffectDef, { kind: "magic" }>
 type SummonEntry = Extract<EffectDef, { kind: "triggerCounterSummon" }>
@@ -128,7 +129,7 @@ export function useTriggerCounter(ctx: ActionCtx, action: Extract<EffectAction, 
     if (granted) noteCoverage(granted, "handTriggerCounterGrant")
     const cost = magicCounterCost(state, opp, card)
     if (!canPayMagicCost(state, opp, cost)) return
-    player.hand.splice(index, 1)
+    takeFromHand(state, opp, index)
     log(state, `${player.name}は【トリガーカウンター】${card.name}を使用した。（コスト${cost}）`)
     beginMagicUse(state, opp, action.cardId)
     // F5②（BS29-080-1）：ヒットさせたアルティメットの個体を、解決中の出来事の主語として timedEffect の target:"event" へ運ぶ

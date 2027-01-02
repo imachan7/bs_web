@@ -7,7 +7,6 @@
 import { settleSummonExtraCostAnswer } from "../summonCostRules"
 import { zoneCardId } from "../../../../shared/rules/cardFace"
 import { resolveOwnSoulCoreToReserveHandItems } from "../soulCoreReserveSummon"
-import { notifyTrashGained } from "../rebirth"
 import type { SummonExtraCostAnswer } from "../../type"
 import { FROM_HAND, tegamotoUseFrom } from "../../../../shared/rules/handCardTax"
 import { clearUsedRecordsOnCardSwap } from "../oncePerTurn"
@@ -34,7 +33,7 @@ import { takeCoresFromGrandwalker } from "../grandwalker/cores"
 import { oracleArrivalItems } from "../grandwalker/oracle"
 import type { ActionRegistry } from "../actions/types"
 import { separateBravesLostCondition, separateBravesOverLimit } from "../braveConditionGate"
-import { fireFieldEventTriggers, notifyHandDiscardedByEffect, notifyHandGained, queueHandReduced } from "../fieldEventTriggers"
+import { fireFieldEventTriggers, notifyHandDiscardedByEffect } from "../fieldEventTriggers"
 import { ownKourinStackedHandItems, tryFreeSummonOnHandDiscard } from "../handFreeSummon"
 import { opponentBattlerSummonedOrKourinedHandExtraItems } from "../summonOnOpponentAction"
 import { ownKourinStackedHandStackItems } from "./kourinHandStack"
@@ -62,7 +61,7 @@ import { clearAttacker, clearBlockers } from "../battler"
 import { detachBravesOnLeave } from "../brave"
 import { leaveField } from "../leaveField"
 import { soulCoreLeavesField, wouldDeplete } from "../soulCore"
-import { takeFromTrash } from "../zones/trash"
+import { putToTrash, takeFromTrash } from "../zones/trash"
 import { trashUnderCards } from "../zones/underCards"
 import { moveSoulCoreWithTrigger } from "../soulCorePlaced"
 import { refreshLevelAsOverrides } from "../state/continuous"
@@ -76,6 +75,7 @@ import { runBeforeOnKourinOpen } from "./beforeOnKourinOpen"
 import { resolvePostStackOriginEffects } from "./souten"
 import { destVerb } from "../destVerb"
 import { vacateBurst } from "../burstSlot"
+import { takeCardFromHand, takeFromHand, addToHand, type HandNoGainReason } from "../zones/hand"
 
 // 個体の煌臨元カードを取り出して欄を消す（場を離れるときの共通入口。Q1040）
 export function takeKourinOrigins(inst: CardInstance): string[] {
@@ -91,14 +91,14 @@ export function moveKourinOriginsTo(
     ownerPid: PlayerId,
     inst: CardInstance,
     dest: "trash" | "hand" | "tegamoto" | "excluded",
+    noGainReason?: HandNoGainReason,
 ): string[] {
     const origins = takeKourinOrigins(inst)
     if (origins.length === 0) return []
     const player = state.players[ownerPid]
     if (dest === "trash") {
-        player.trashCards.push(...origins)
-        notifyTrashGained(state, ownerPid, origins)
-    } else if (dest === "hand") player.hand.push(...origins)
+        putToTrash(state, ownerPid, origins)
+    } else if (dest === "hand") addToHand(state, ownerPid, origins, noGainReason !== undefined ? { noGainReason } : { gate: "checked" })
     else if (dest === "tegamoto") player.tegamoto.push(...origins)
     else player.excludedCards.push(...origins)
     return origins
@@ -489,8 +489,10 @@ function takeKourinCardFromZone(state: GameState, pid: PlayerId, cardId: string,
         return true
     }
     switch (mode.from) {
-        case "hand":
-            return take(player.hand)
+        case "hand": {
+            // 手札から使ったので「相手の手札が減ったとき」が働く（BS39-X06 Q6301「相手が手札を使用したときに発揮する」）
+            return takeCardFromHand(state, pid, cardId)
+        }
         case "tegamoto":
             return take(player.tegamoto)
         case "trash":
@@ -524,7 +526,7 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
             const id = takeFromTrash(state, pid, p.index, { effectOf: pid, sourceCardId })
             if (id !== null) added.push(id)
         } else if (p.zone === "hand") {
-            const id = player.hand.splice(p.index, 1)[0]
+            const id = takeFromHand(state, pid, p.index) ?? undefined
             if (id !== undefined) {
                 added.push(id)
                 handTaken++
@@ -534,7 +536,6 @@ function takeExtraOriginCards(state: GameState, pid: PlayerId, picks: KourinExtr
             if (id !== undefined) added.push(id)
         }
     }
-    if (handTaken > 0) queueHandReduced(state, pid, handTaken)
     for (const p of picks) {
         if (p.zone !== "field") continue
         if (p.fieldKind === "spirit" || p.fieldKind === "ultimate") {
@@ -723,13 +724,12 @@ function stackKourin(
         for (const cardId of soulChoice.discardCardIds) {
             const i = player.hand.indexOf(cardId)
             if (i < 0) continue
-            player.hand.splice(i, 1)
-            player.trashCards.push(cardId)
+            takeFromHand(state, pid, i)
+            putToTrash(state, pid, cardId)
             discarded.push(cardId)
         }
         if (discarded.length > 0) {
             log(state, `${player.name}は手札「${discarded.map((id) => getCard(id).name).join("、")}」を破棄した。`)
-            queueHandReduced(state, pid, discarded.length)
             for (const cardId of discarded) tryFreeSummonOnHandDiscard(state, pid, cardId, getCard(target.cardId).type, pid)
             notifyHandDiscardedByEffect(state, pid, discarded, null, target.instanceId)
         }
@@ -1413,14 +1413,11 @@ export function applyMoveKourinOrigin(params: MoveKourinOriginParams): { status:
     origins.splice(chosen.index, 1)
     if (origins.length === 0) delete host.kourinOrigins
     if (action.dest.to === "trash") {
-        hostOwner.trashCards.push(chosen.cardId)
-        notifyTrashGained(state, chosen.hostOwnerPid, [chosen.cardId])
+        putToTrash(state, chosen.hostOwnerPid, chosen.cardId)
         log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を破棄した。`)
         notifyKourinOriginDiscarded(state, chosen.hostOwnerPid, host, chosen.cardId, owner, self, params.srcType)
     } else if (action.dest.to === "hand") {
-        hostOwner.hand.push(chosen.cardId)
-        log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を手札に戻した。`)
-        notifyHandGained(state, chosen.hostOwnerPid, 1)
+        addToHand(state, chosen.hostOwnerPid, [chosen.cardId], { gate: "checked", beforeNotify: () => log(state, `${sourceName}：${hostOwner.name}は煌臨元カード${getCard(chosen.cardId).name}を手札に戻した。`) })
     } else if (action.dest.to === "deckBottom") {
         // 選んだカードを全部抜き終えてから、まとめてデッキの下へ戻す（2枚以上なら順番を選ぶ：PX17-05）
     } else if (action.dest.to === "tegamoto") {

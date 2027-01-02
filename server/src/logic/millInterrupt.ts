@@ -16,8 +16,10 @@ import { resolveFunsai } from "./keywords/funsai"
 import { recordPlayerRule } from "./state/continuous"
 import { summonFreeFromHandIndex } from "./summon"
 import { summonDenial } from "./summonGate"
-import { notifyHandDiscardedByEffect, queueHandReduced } from "./fieldEventTriggers"
+import { notifyHandDiscardedByEffect } from "./fieldEventTriggers"
 import { tryFreeSummonOnHandDiscard } from "./handFreeSummon"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type ActionFrame = Extract<ResumeFrame, { kind: "action" }>
 
@@ -104,7 +106,7 @@ function applyMillInterruptUse(state: GameState, holderPid: PlayerId, cardId: st
         needAfterCores: cost,
     })
     if (tax !== "go") return
-    player.hand.splice(handIndex, 1)
+    takeFromHand(state, holderPid, handIndex)
     log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}を使用した。（コスト${cost}）`)
     beginMagicUse(state, holderPid, cardId)
     payMagicCostThenResolve(
@@ -129,10 +131,9 @@ function applySpiritMillInterrupt(state: GameState, holderPid: PlayerId, cardId:
         summonFreeFromHandIndex(state, holderPid, card.name, handIndex, undefined, { effectSourceColors: card.colors })
         return
     }
-    player.hand.splice(handIndex, 1)
-    player.trashCards.push(cardId)
+    takeFromHand(state, holderPid, handIndex)
+    putToTrash(state, holderPid, cardId)
     log(state, `${player.name}は相手のデッキ破棄効果の発揮前に${card.name}を破棄した。このターンの間、お互いのデッキは破棄されない。`)
-    queueHandReduced(state, holderPid, 1)
     tryFreeSummonOnHandDiscard(state, holderPid, cardId, "spirit", holderPid)
     notifyHandDiscardedByEffect(state, holderPid, [cardId], null)
 }

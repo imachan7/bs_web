@@ -9,8 +9,6 @@ import { isBurstSetDiscardImmune } from "../../../shared/rules/level"
 import type { BurstOrigin, CardInstance, EffectDef, PendingChoice, GameState, PlayerId } from "../type"
 import { currentLevel, getCard, log, opponentOf, suspend } from "./GameState"
 import { destroySpirit } from "./removal"
-import { queueHandReduced } from "./fieldEventTriggers"
-import { notifyTrashGained } from "./rebirth"
 import { activateBurstCard, burstCardIgnoresEffects, declareBurst, fireDiscardedBurstCheck, removeBurstEffectSuppression } from "./keywords/burst"
 import { chosenExhaustPayer, findMagicNegateSource, magicNegateOptions, payMagicNegate } from "./magic/negate"
 import { costPayPlan } from "../../../shared/rules/coreGate"
@@ -20,6 +18,8 @@ import { summonMinCores } from "../../../shared/rules/summonLevelCost"
 import { summonFreeFromHandIndex } from "./summon"
 import type { ActionHandler } from "./actions/types"
 import { vacateBurst } from "./burstSlot"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 type NegateInfo = NonNullable<PendingChoice["burstNegate"]>
 
@@ -269,17 +269,14 @@ function trashNegatedBurstCard(state: GameState, burstPid: PlayerId, cardId: str
     const holder = state.players[burstPid]
     if (origin !== "hand" && origin !== "uHand" && holder.burst === cardId) {
         vacateBurst(holder)
-        holder.trashCards.push(cardId)
-        notifyTrashGained(state, burstPid, [cardId])
+        putToTrash(state, burstPid, cardId)
     } else if (origin !== "set") {
         // 【Uハンド】・手札から発動したバースト：宣言の前はまだ手札にあるので、手札から抜いてトラッシュへ置く（Q5970・Q5971・Q7781）
         // （スロットに同じカードが別コピーでセットされている場合は、スロット側には触れない）
         const index = holder.hand.indexOf(cardId)
         if (index !== -1) {
-            holder.hand.splice(index, 1)
-            holder.trashCards.push(cardId)
-            notifyTrashGained(state, burstPid, [cardId])
-            queueHandReduced(state, burstPid, 1)
+            takeFromHand(state, burstPid, index)
+            putToTrash(state, burstPid, cardId)
         }
     }
 }

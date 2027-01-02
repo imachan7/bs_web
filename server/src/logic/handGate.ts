@@ -66,7 +66,3 @@ export function moveCardsHandGainBlocked(
     return false
 }
 
-export function pushHandAndRecord(state: GameState, pid: PlayerId, cardIds: readonly string[]): void {
-    state.players[pid].hand.push(...cardIds)
-    recordEffectHandGain(state, pid, cardIds.length)
-}

@@ -10,11 +10,10 @@ import { canPayDrawOwnCost, payDrawOwnCost } from "./reviveDrawCost"
 import { canPayCoresToLeaving, startCoresToLeavingForDestroy } from "./reviveCoreDistribute"
 import { applyExhaustAnyCost, exhaustAnyCostCandidates } from "./reviveExhaustAny"
 import { notifyCardsPutToTrashByEffect } from "./zones/putToTrash"
-import { notifyTrashGained } from "./rebirth"
 import { kourinOriginPayable } from "../../../shared/rules/kourinOrigin"
 import { inDateRange } from "../../../shared/rules/dateRange"
 import { isTrashWaiting } from "../../../shared/rules/waiting"
-import { takeFromTrash } from "./zones/trash"
+import { putToTrash, takeFromTrash } from "./zones/trash"
 import { coreRemovalAllowed } from "./coreGate"
 import { removeCores } from "./coreRemoval"
 import { entryActive } from "../../../shared/rules/effectStop"
@@ -43,7 +42,7 @@ import { isOnceNameUsed, markOnceNameUsed } from "./oncePerTurn"
 import { currentLevel, draw, findInstanceAnywhere, getCard, log, instMinLevelCores, summonMinCores, opponentOf, suspend, findBattler } from "./GameState"
 
 // removal.ts・EffectModules.ts とは相互 import（CommonJS の循環 require で安全。removal.ts 冒頭の注記）
-import { fireFieldEventTriggers, notifyHandGained, queueHandReduced } from "./fieldEventTriggers"
+import { fireFieldEventTriggers } from "./fieldEventTriggers"
 import { checkNexusDeplete, destroySpirit, destroyNexus, tryFreeSummonOnHandDiscard } from "./removal"
 import { returnSpiritToHand } from "./bounce"
 import { destroyDenial } from "./destroyGate"
@@ -69,6 +68,7 @@ import { canExhaustNexus, exhaustSpirit, summonFreeFromHandIndex } from "./Effec
 import { applyHandDiscardMany, canPayDiscardUnderOne, canPayHandDiscardMany, canPayOpponentLifeOneToVoid, canPayReserveOneToSelf, canPaySourceCoresToTrash, canPayTrashNonSoulOneToLife, canPayVoidOneToLife, canPayVoidOneToSelf, markReviveLimitUsed, matchesRevivePhaseTurn, payDiscardUnderOne, payOpponentLifeOneToVoid, payReserveOneToSelf, paySourceCoresToTrash, payTrashNonSoulOneToLife, payVoidOneToLife, payVoidOneToSelf, placeVoidCoresOnRevived, reviveActionUnpayableReason, reviveLimitBlocked, runReviveThen, startRevivePayAction, startReviveSummonSpiritFromHand, summonSpiritFromHandCandidates, applyKourinStack, canPayOwnLifeOneToSelf, canPayOwnLifeOneToTrash, kourinStackCandidates, payOwnLifeOneToSelf, payOwnLifeOneToTrash } from "./reviveCostHelpers"
 import { unpayableReason } from "./actions/pay"
 import { vacateBurst } from "./burstSlot"
+import { takeFromHand, addToHand } from "./zones/hand"
 
 type Revived = Extract<EffectDef, { kind: "reviveOnDestroy" }>["revived"]
 
@@ -201,8 +201,7 @@ export function finishReviveAfterSummon(
         if (redirect) {
             returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [zoneCardId(inst), ...kourinOrigins], false)
         } else {
-            player.hand.push(zoneCardId(inst), ...kourinOrigins)
-            notifyHandGained(state, ownerPid, 1)
+            addToHand(state, ownerPid, [zoneCardId(inst), ...kourinOrigins], { gate: "checked" })
         }
         detachBravesOnLeave(state, ownerPid, inst, false, "hand")
         log(state, `${player.name}の${getCard(inst.cardId).name}は、${action.sourceName}の効果で${redirect ? "デッキの一番下に戻った" : "手札に戻った"}。`)
@@ -234,7 +233,7 @@ export function payOpponentMillCount(state: GameState, ownerPid: PlayerId, n: nu
     const oppPlayer = state.players[oppPid]
     const milledIds = oppPlayer.deck.splice(0, n)
     onDeckRemoveTop(oppPlayer, milledIds.length)
-    oppPlayer.trashCards.push(...milledIds)
+    putToTrash(state, oppPid, milledIds)
     noteMilled(state, oppPid, milledIds, ownerPid, sourceType)
     log(state, `${oppPlayer.name}のデッキを上から${n}枚破棄した。`)
     return true
@@ -576,7 +575,7 @@ export function tryReviveOnDestroy(
             const tegamotoMagics = effect.cost.alsoFromTegamoto ? [...new Set(player.tegamoto.filter((id) => isMagicCard(getCard(id), "tegamoto", state, ownerPid)))] : []
             const trashTegamoto = (cardId: string): void => {
                 player.tegamoto.splice(player.tegamoto.lastIndexOf(cardId), 1)
-                player.trashCards.push(cardId)
+                putToTrash(state, ownerPid, cardId)
                 log(state, `${player.name}は手元の${getCard(cardId).name}を破棄した。`)
                 notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "tegamoto" }])
             }
@@ -607,9 +606,8 @@ export function tryReviveOnDestroy(
             const index = pickedIndex ?? (indices.length === 1 ? indices[0]! : -1)
             if (index === -1) {
                 if (!state.interactiveTargets) {
-                    const cardId = player.hand.splice(indices[indices.length - 1]!, 1)[0]!
-                    player.trashCards.push(cardId)
-                    queueHandReduced(state, ownerPid, 1)
+                    const cardId = takeFromHand(state, ownerPid, indices[indices.length - 1]!)!
+                    putToTrash(state, ownerPid, cardId)
                     notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "hand" }])
                     return true
                 }
@@ -619,9 +617,8 @@ export function tryReviveOnDestroy(
                     `${getCard((source ?? inst).cardId).name}：破棄する手札1枚を選んでください`,
                 )
             }
-            const cardId = player.hand.splice(index, 1)[0]!
-            player.trashCards.push(cardId)
-            queueHandReduced(state, ownerPid, 1)
+            const cardId = takeFromHand(state, ownerPid, index)!
+            putToTrash(state, ownerPid, cardId)
             notifyCardsPutToTrashByEffect(state, ownerPid, [{ cardId, from: "hand" }])
             return true
         }
@@ -646,7 +643,7 @@ export function tryReviveOnDestroy(
             }
             onDeckRemoveTop(deckPlayer, 1)
             const milled = getCard(cardId)
-            deckPlayer.trashCards.push(cardId)
+            putToTrash(state, deckPid, cardId)
             noteMilled(state, deckPid, [cardId], ownerPid, costSourceType(source))
             log(state, `${deckPlayer.name}のデッキを上から1枚（${milled.name}）破棄した。`)
             const ok = [spec.cardType].flat().some((t) => cardIsType(state, deckPid, milled, t, "trash")) && (spec.deck === "opponent" || milled.colors.includes(spec.color))
@@ -657,9 +654,7 @@ export function tryReviveOnDestroy(
             if (handName !== undefined && !handGainDenial(state, { pid: ownerPid, from: "trash", cause: "effect", cardId: cardId }) && trashCardNameMatches(cardId, handName, state)) {
                 const idx = player.trashCards.lastIndexOf(cardId)
                 if (idx !== -1 && takeFromTrash(state, ownerPid, idx, { effectOf: ownerPid, sourceCardId: (source ?? inst).cardId }) !== null) {
-                    player.hand.push(cardId)
-                    notifyHandGained(state, ownerPid, 1)
-                    log(state, `${player.name}は${milled.name}を手札に加えた。`)
+                    addToHand(state, ownerPid, [cardId], { gate: "checked", beforeNotify: () => log(state, `${player.name}は${milled.name}を手札に加えた。`) })
                 }
             }
             return ok
@@ -796,7 +791,7 @@ export function tryReviveOnDestroy(
             if (player.deck.length < n || millAllowed(state, { pid: ownerPid, count: n, actorPid: ownerPid, sourceType: costSourceType(source), sourceCardId: source?.cardId, sourceInstanceId: source?.instanceId }) < n) return false
             const milledIds = player.deck.splice(0, n)
             onDeckRemoveTop(player, milledIds.length)
-            player.trashCards.push(...milledIds)
+            putToTrash(state, ownerPid, milledIds)
             noteMilled(state, ownerPid, milledIds, ownerPid, costSourceType(source))
             log(state, `${player.name}はデッキを上から${n}枚破棄した。`)
             return true
@@ -840,8 +835,7 @@ export function tryReviveOnDestroy(
         if (effect.cost?.discardOwnBurst) {
             if (player.burst === null) return false
             const discardedBurst = player.burst
-            player.trashCards.push(discardedBurst)
-            notifyTrashGained(state, ownerPid, [discardedBurst])
+            putToTrash(state, ownerPid, discardedBurst)
             vacateBurst(player)
             log(state, `${player.name}は${getCard(inst.cardId).name}のコストとして自分のバーストを破棄した。`)
             tryBurstReturnOnSelfDiscard(state, ownerPid, discardedBurst)
@@ -894,10 +888,9 @@ export function tryReviveOnDestroy(
             const opp = state.players[oppPid]
             if (opp.hand.length === 0 || !canDiscardHand(state, oppPid) || handImmuneFor(state, oppPid, costSourceType(source))) return false
             const pick = Math.floor(Math.random() * opp.hand.length)
-            const cardId = opp.hand.splice(pick, 1)[0]!
-            opp.trashCards.push(cardId)
+            const cardId = takeFromHand(state, oppPid, pick)!
+            putToTrash(state, oppPid, cardId)
             log(state, `${opp.name}は手札「${getCard(cardId).name}」を破棄した。`)
-            queueHandReduced(state, oppPid, 1)
             notifyCardsPutToTrashByEffect(state, oppPid, [{ cardId, from: "hand" }])
             tryFreeSummonOnHandDiscard(state, oppPid, cardId, costSourceType(source), ownerPid)
             return true
@@ -961,9 +954,7 @@ export function tryReviveOnDestroy(
                 const indexSet = new Set(indices)
                 const matched = indices.map((i) => player.trashCards[i]!)
                 player.trashCards = player.trashCards.filter((_, i) => !indexSet.has(i))
-                player.hand.push(...matched)
-                log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`)
-                notifyHandGained(state, ownerPid, matched.length)
+                addToHand(state, ownerPid, matched, { gate: "checked", beforeNotify: () => log(state, `${player.name}はトラッシュのカード${matched.length}枚を手札に戻した。`) })
                 return true
             }
             const need = spec.count
@@ -995,9 +986,7 @@ export function tryReviveOnDestroy(
             const returnSet = new Set(toReturn)
             const moved = toReturn.map((i) => player.trashCards[i]!)
             player.trashCards = player.trashCards.filter((_, i) => !returnSet.has(i))
-            player.hand.push(...moved)
-            log(state, `${player.name}はトラッシュの${moved.map((id) => getCard(id).name).join("・")}を手札に戻した。`)
-            notifyHandGained(state, ownerPid, moved.length)
+            addToHand(state, ownerPid, moved, { gate: "checked", beforeNotify: () => log(state, `${player.name}はトラッシュの${moved.map((id) => getCard(id).name).join("・")}を手札に戻した。`) })
             return true
         }
         // 発生源自身を破壊することがコスト（BS25-047）。破壊待機中の個体は破壊し直せないので支払えない。
@@ -1368,8 +1357,7 @@ export function tryReviveOnDestroy(
             detachBravesOnLeave(state, ownerPid, inst)
             const replacedBurst = player.burst
             if (replacedBurst !== null) {
-                player.trashCards.push(replacedBurst)
-                notifyTrashGained(state, ownerPid, [replacedBurst])
+                putToTrash(state, ownerPid, replacedBurst)
             }
             player.burst = zoneCardId(inst)
             player.burstSet = true
@@ -1394,13 +1382,12 @@ export function tryReviveOnDestroy(
                 log(state, `${player.name}の${getCard(inst.cardId).name}は、手札が増やせないためデッキの上に置かれた。`)
             } else if ("handOrDeckTop" in revived && state.interactiveTargets) {
                 ;(state.pendingReviveDestinations ??= []).push({ pid: ownerPid, cardId: zoneCardId(inst), ...(redirect ? { bounceRedirect: true as const } : {}) })
-                if (kourinOrigins.length > 0) player.hand.push(...kourinOrigins)
+                if (kourinOrigins.length > 0) addToHand(state, ownerPid, kourinOrigins, { gate: "checked" })
             } else if (redirect) {
                 returnCardsToDeckWithOrder(state, ownerPid, ownerPid, [zoneCardId(inst), ...kourinOrigins], false)
                 redirected = true
             } else {
-                player.hand.push(zoneCardId(inst), ...kourinOrigins)
-                notifyHandGained(state, ownerPid, 1)
+                addToHand(state, ownerPid, [zoneCardId(inst), ...kourinOrigins], { gate: "checked" })
             }
             // 器AT：braveStay指定時は、通常の「残す」確認（コア支払い）を経ずに無償・強制で残す
             if (revived.braveStay !== undefined) {
@@ -1425,8 +1412,7 @@ export function tryReviveOnDestroy(
             soulCoreLeavesField(player, inst, "reserve", () => { soulToReserve = true })
             player.reserve += inst.cores
             const trashed = [zoneCardId(inst), ...kourinOrigins]
-            player.trashCards.push(...trashed)
-            notifyTrashGained(state, ownerPid, trashed)
+            putToTrash(state, ownerPid, trashed)
             detachBravesOnLeave(state, ownerPid, inst, false, "trash")
         } else {
             stayOnFieldRevived(state, ownerPid, inst, "keepState" in revived ? inst.isRested === true : revived.rested)

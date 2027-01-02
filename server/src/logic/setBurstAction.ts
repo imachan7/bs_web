@@ -4,8 +4,8 @@ import type { GameState, PlayerId } from "../type"
 import { burstSetCoresRequired } from "../../../shared/rules"
 import { log } from "./GameState"
 import { placeBurst } from "./EffectModules"
-import { queueHandReduced } from "./fieldEventTriggers"
 import { validateSetBurst } from "./RuleValidator"
+import { takeFromHand } from "./zones/hand"
 
 // バーストのセット（docs/design/BURST.md）。既にセット済みなら旧カードをトラッシュへ送ってから
 export function doSetBurst(state: GameState, pid: PlayerId, handIndex: number, fromTegamoto?: boolean): string | null {
@@ -23,10 +23,9 @@ export function doSetBurst(state: GameState, pid: PlayerId, handIndex: number, f
     if (fromTegamoto === true) {
         player.tegamoto.splice(handIndex, 1)
     } else {
-        player.hand.splice(handIndex, 1)
+        takeFromHand(state, pid, handIndex)
     }
     placeBurst(state, pid, cardId)
     player.burstSetThisTurn = true
-    if (fromTegamoto !== true) queueHandReduced(state, pid, 1)
     return null
 }

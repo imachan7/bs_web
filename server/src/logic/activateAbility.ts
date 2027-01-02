@@ -15,6 +15,8 @@ import { doSwapWithHand } from "./handSwap"
 import { markNameUsedOnceThisTurn, markOncePerBattleUsed, markOnceUsed, markUsedOnceThisTurn, revertOncePerBattleUsed, revertOnceUsed } from "./oncePerTurn"
 import { passFlashPriority } from "./GameEngine"
 import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscardToll"
+import { takeFromHand } from "./zones/hand"
+import { putToTrash } from "./zones/trash"
 
 // 起動能力の「ターンに1回」の消費を取り消す（対象を見てからやめたとき／対象がいなかったとき）。
 // 記録が消えるので、同じターンにもう一度起動ボタンを押せる（2026-08-21 ユーザー確定）
@@ -202,9 +204,8 @@ export function doActivateAbility(
                 if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
             }
         }
-        const cardId = player.hand[bestIdx]!
-        player.hand.splice(bestIdx, 1)
-        player.trashCards.push(cardId)
+        const cardId = takeFromHand(state, pid, bestIdx)!
+        putToTrash(state, pid, cardId)
         notifyHandDiscardedByEffect(state, pid, [cardId], null, inst.instanceId)
         log(
             state,
@@ -219,9 +220,8 @@ export function doActivateAbility(
                 if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
             }
         }
-        const cardId = player.hand[bestIdx]!
-        player.hand.splice(bestIdx, 1)
-        player.trashCards.push(cardId)
+        const cardId = takeFromHand(state, pid, bestIdx)!
+        putToTrash(state, pid, cardId)
         notifyHandDiscardedByEffect(state, pid, [cardId], null, inst.instanceId)
         log(
             state,
@@ -240,8 +240,8 @@ export function doActivateAbility(
         )
     } else if ("discardHandOne" in effect.cost) {
         // 手札1枚を破棄し、このスピリット自身を疲労させる。対話モードでは破棄する1枚を持ち主が選び、非対話は末尾
-        const cardId = player.hand.splice(chosenCost?.cardIndex ?? player.hand.length - 1, 1)[0]!
-        player.trashCards.push(cardId)
+        const cardId = takeFromHand(state, pid, chosenCost?.cardIndex ?? player.hand.length - 1)!
+        putToTrash(state, pid, cardId)
         notifyHandDiscardedByEffect(state, pid, [cardId], null, inst.instanceId)
         exhaustSpirit(state, pid, host, { kind: "cost", actorPid: pid, sourceType: undefined })
         log(
@@ -257,9 +257,8 @@ export function doActivateAbility(
                 if (getCard(player.hand[i]!).cost > getCard(player.hand[bestIdx]!).cost) bestIdx = i
             }
         }
-        const cardId = player.hand[bestIdx]!
-        player.hand.splice(bestIdx, 1)
-        player.trashCards.push(cardId)
+        const cardId = takeFromHand(state, pid, bestIdx)!
+        putToTrash(state, pid, cardId)
         notifyHandDiscardedByEffect(state, pid, [cardId], null, inst.instanceId)
         log(
             state,

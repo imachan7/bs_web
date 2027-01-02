@@ -116,7 +116,7 @@ export function returnBurstToDeckBottom(state: GameState, pid: PlayerId, sourceN
 }
 
 // 戻す待機のネクサスなら実際に手札／デッキの上/下へ移して true を返す（移動手順は returnNexusToHand / DeckTop / Bottom と揃える）
-export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: CardInstance, sourceNames: Map<string, string>): boolean {
+export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: CardInstance, sourceNames: Map<string, string>, handAdded: string[]): boolean {
     if (getCard(inst.cardId).type !== "nexus") return false
     const to = inst.waiting?.kind === "return" ? inst.waiting.to : "deckBottom"
     const sourceName = sourceNames.get(inst.instanceId)
@@ -128,7 +128,7 @@ export function moveReturnedNexusIfNexus(state: GameState, pid: PlayerId, inst: 
     const name = getCard(inst.cardId).name
     const prefix = sourceName !== undefined ? `${sourceName}：` : ""
     if (to === "hand") {
-        player.hand.push(zoneCardId(inst))
+        handAdded.push(zoneCardId(inst)) // 同時に戻ったスピリットと合わせて、呼び出し側が1回で手札に加える
         log(state, `${prefix}${player.name}の${name}（ネクサス）は手札に戻った。`)
         emitEvent(state, {
             type: "returnToHand",
