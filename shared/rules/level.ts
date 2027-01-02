@@ -600,7 +600,7 @@ function nexusImmuneToTimedDisable(board: Board, pid: PlayerId, nexus: CardInsta
     if (record.ownerPid === pid) return false
     if (nexus.immuneToOpponentThisTurn || nexus.immuneToAllThisTurn) return true
     const isGw = board.players[pid].field.grandwalkers.includes(nexus)
-    if (!isGw && record.sourceType !== undefined && nexusImmuneToOpponentEffect(board, pid, record.sourceType)) return true
+    if (!isGw && record.sourceType !== undefined && nexusImmuneToOpponentEffect(board, pid, nexus, record.sourceType)) return true
     const srcColors = record.sourceColors ?? []
     const srcType = record.sourceType
     const armorCovers = (colors: readonly Color[] | undefined): boolean =>
