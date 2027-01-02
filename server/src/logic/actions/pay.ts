@@ -104,7 +104,7 @@ import {
 } from "../../../../shared/rules/payResolve"
 import { canActivateBurstIgnoringConditionShared } from "../../../../shared/rules/payBurst"
 import { isImajinBrave } from "../../../../shared/rules/imajin"
-import { effectSources } from "../../../../shared/rules/level"
+import { effectSources, instFamilies } from "../../../../shared/rules/level"
 import { destroyDenial } from "../../../../shared/rules/targetCandidates"
 import { minTrashReturnCountForSummon } from "../../../../shared/rules/presentHandAbility"
 import { isWaiting } from "../../../../shared/rules/waiting"
@@ -351,7 +351,8 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             ...(srcType !== undefined ? { sourceType: srcType } : {}),
             ...(self !== null ? { sourceInstanceId: self.instanceId, sourceCardId: self.cardId } : {}),
         }
-        const imajinMatch = (c: CardInstance): boolean => action.imajinOnly !== true || isImajinBrave(c.cardId)
+        const imajinMatch = (c: CardInstance): boolean =>
+                (action.imajinOnly !== true || isImajinBrave(c.cardId)) && (action.braveFamilyExclude === undefined || !instFamilies(c).includes(action.braveFamilyExclude))
         const spiritBraves = targetableSpirits(state, opp, (sp) =>
             getCard(sp.cardId).type === "brave" && !isWaiting(sp) && imajinMatch(sp) &&
             resistanceAgainst(state, opp, sp, attempt) === null &&
