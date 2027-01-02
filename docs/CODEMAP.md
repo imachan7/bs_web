@@ -5119,6 +5119,10 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 - `ExhaustAction`（型）
 
+## server/src/types/effectActionRemoveOne.ts
+
+- `RemoveOneOfAnyTypeAction`（型）：相手のS/U/B/N/(創界神)対象（braveは合体中も含む、combinedBraveは合体中のみ、grandwalkerはdestroy専用でgrandwalkerFilte…
+
 ## server/src/types/effectActionReturn.ts
 
 - `ReturnEachDest`（型）
