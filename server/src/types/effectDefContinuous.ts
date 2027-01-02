@@ -117,6 +117,18 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "targetRedirect" // C13A-11（CB13-036 フォビドゥンガンダム・Q14169〜Q14173）：自分のスピリットがコスト minSourceCost 以上の相手の効果の対象になるとき、手札のこのカードを pay で召喚し、その効果の対象を自身以外の自分のスピリット1体のみにする
+          levels: null
+          includes: "own"
+          minSourceCost: number
+          to: "chosenOwnOtherThanSummoned"
+          summonFrom: "hand"
+          pay: { fixed: number }
+          uniqueByName: true
+          optional: true
+      }
+    | {
+          id: string
           kind: "kagemushaFreeByExhaust" // 自分の【影武者】でスピリットカードを召喚するとき、このネクサスを疲労させることでコストを支払わずに召喚できる（BS32-066）
           levels: number[]
       }

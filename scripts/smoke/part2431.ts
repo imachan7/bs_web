@@ -54,13 +54,13 @@ const H_BURST_DRAW = "SWEEP-BURST-DRAW"
 const H_BRAVE_MATCH_ALL = "SWEEP-BRAVE-MATCH-ALL"
 const H_HAND_PICK_MAGIC = "SWEEP-MAGIC-HAND-PICK"
 
-function makeHelperMagic(cardId: string, action: EffectAction, timing: "main" | "flash" = "flash"): CardData {
+function makeHelperMagic(cardId: string, action: EffectAction, timing: "main" | "flash" = "flash", cost = 0): CardData {
     return {
         cardId,
         name: cardId,
         type: "magic",
         colors: ["red"],
-        cost: 0,
+        cost,
         reduction: [],
         family: [],
         levels: [],
@@ -74,16 +74,17 @@ function makeHelperMagic(cardId: string, action: EffectAction, timing: "main" | 
 }
 
 const STATIC_HELPERS: CardData[] = [
-    makeHelperMagic(H_DESTROY_SP, { type: "destroy", count: 1 }),
+    // コスト10にして PS装甲：コスト7以下 などのコスト参照耐性に弾かれないようにする（CB13-038_B/039_B 等の場外テスト用）
+    makeHelperMagic(H_DESTROY_SP, { type: "destroy", count: 1 }, "flash", 10),
     makeHelperMagic(H_DESTROY_NX, { type: "destroy", count: 1, nexus: "only" }),
     makeHelperMagic(H_EXHAUST_OPP, { type: "exhaust", count: 1, filter: { kinds: ["spirit", "ultimate"] } }),
     makeHelperMagic(H_REFRESH_OWN, { type: "refresh", count: 1 }),
     makeHelperMagic(H_DISCARD_OWN_HAND, { type: "discard", from: "hand", side: "own", count: 1 }),
     makeHelperMagic(H_DISCARD_OPP_DECK, { type: "discard", from: "deck", side: "opponent", count: 1 }),
-    makeHelperMagic(H_RETURN_HAND_SP, { type: "return", to: "hand", count: 1 }),
-    makeHelperMagic(H_RETURN_TOP_SP, { type: "return", to: "deckTop", count: 1 }),
-    makeHelperMagic(H_RETURN_BOT_SP, { type: "return", to: "deckBottom", count: 1 }),
-    makeHelperMagic(H_RETURN_TEG_SP, { type: "return", to: "tegamoto", count: 1 }),
+    makeHelperMagic(H_RETURN_HAND_SP, { type: "return", to: "hand", count: 1 }, "flash", 10),
+    makeHelperMagic(H_RETURN_TOP_SP, { type: "return", to: "deckTop", count: 1 }, "flash", 10),
+    makeHelperMagic(H_RETURN_BOT_SP, { type: "return", to: "deckBottom", count: 1 }, "flash", 10),
+    makeHelperMagic(H_RETURN_TEG_SP, { type: "return", to: "tegamoto", count: 1 }, "flash", 10),
     makeHelperMagic(H_EXCLUDE_SP, {
         type: "removeCores",
         side: "opponent",
@@ -92,7 +93,7 @@ const STATIC_HELPERS: CardData[] = [
         target: "one",
         count: "all",
         vanishTo: "excluded",
-    }),
+    }, "flash", 10),
     makeHelperMagic(H_RETURN_HAND_NX, { type: "return", to: "hand", count: 1, nexus: "only" }),
     makeHelperMagic(H_RETURN_TOP_NX, { type: "return", to: "deckTop", count: 1, nexus: "only" }),
     makeHelperMagic(H_RETURN_BOT_NX, { type: "return", to: "deckBottom", count: 1, nexus: "only" }),
@@ -401,6 +402,8 @@ function passBothFlash(s: GameState): void {
 function playMagicViaAction(s: GameState, pid: PlayerId, magicId: string, targetInstanceId?: string): void {
     const idx = s.players[pid].hand.length
     s.players[pid].hand.push(magicId)
+    const cost = CARD_DB.get(magicId)?.cost ?? 0
+    if (cost > 0) s.players[pid].reserve += cost
     const err = act(s, pid, {
         type: "castMagic",
         handIndex: idx,
@@ -526,6 +529,21 @@ function fireRebirthWhen(
             s.phase = "attack"
             const err = act(s, "p1", { type: "attack", instanceId: self.instanceId })
             assert(err === null, `${front.cardId} selfAttacks: ${err ?? ""}`)
+            return
+        }
+        case "selfBlocks": {
+            const atk = putOnField(s, "p2", makeMatchingSpirit({}), 2)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "attack"
+            let err = act(s, "p2", { type: "attack", instanceId: atk.instanceId })
+            assert(err === null, `${front.cardId} selfBlocks attack: ${err ?? ""}`)
+            err = act(s, "p1", { type: "pass" })
+            assert(err === null, `${front.cardId} selfBlocks pass1: ${err ?? ""}`)
+            err = act(s, "p2", { type: "pass" })
+            assert(err === null, `${front.cardId} selfBlocks pass2: ${err ?? ""}`)
+            err = act(s, "p1", { type: "block", instanceId: self.instanceId })
+            assert(err === null, `${front.cardId} selfBlocks block: ${err ?? ""}`)
             return
         }
         case "ownAttacks": {
@@ -880,8 +898,8 @@ for (const front of FRONT_CARDS) {
             const s = freshGame()
             const startCores = coresForRebirth(front, rb)
             const self = putOnField(s, "p1", front.cardId, startCores)
-            // selfAttacks/selfBattleEnd/selfBlockedBy 以外は疲労状態で置いて疲労引継ぎも確かめる
-            const testRested = when.on !== "selfAttacks" && when.on !== "selfBattleEnd" && when.on !== "selfBlockedBy"
+            // selfAttacks/selfBattleEnd/selfBlockedBy/selfBlocks 以外は疲労状態で置いて疲労引継ぎも確かめる
+            const testRested = when.on !== "selfAttacks" && when.on !== "selfBattleEnd" && when.on !== "selfBlockedBy" && when.on !== "selfBlocks"
             if (testRested) self.isRested = true
             const restedBefore = self.isRested
             const beforeCores = self.cores

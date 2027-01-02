@@ -20,6 +20,7 @@ export type UnsealWhen =
 // すべての欄を必須にし、省略時の既定値は作らない。絞り込みは既存の ResolvedTargetFilter / CardPick を使う。
 export type RebirthWhen =
     | { on: "selfAttacks"; condition: AuraCondition | null }
+    | { on: "selfBlocks" } // CB13-046(A)・047(A)：このスピリットがブロックしたとき
     | { on: "ownAttacks"; kind: "spirit"; filter: ResolvedTargetFilter }
     | { on: "ownAttacks"; kind: "grandwalker"; name: string }
     | { on: "lifeReduced"; side: "own" | "opponent" | "both" }

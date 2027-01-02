@@ -11,7 +11,7 @@ import { matchesOwnHeavyArmorColor } from "../../../shared/rules/armor"
 import { checkSummonEffectLifeToll } from "./lifeToll"
 import { lifeReducedHandItems } from "./handFreeSummon"
 import { nexusDeployedHandItems, opponentDeployTriggerNexusBeforeItems } from "./handSummonOnNexusDeploy"
-import { countIncreasedHandItems } from "./tenseiHandSummon"
+import { countIncreasedHandItems, opponentHandAddedHandItems, opponentLifeLostHandItems } from "./tenseiHandSummon"
 import { ownSoulCoreToReserveHandItems } from "./soulCoreReserveSummon"
 import { opponentKourinEffectResolvedHandItems, ownBurstDiscardedHandItems, ownLifeLostByOpponentHandMagicItems } from "./summonOnOpponentAction"
 import { opponentSummonEffectResolvedHadouItems, ownLifeLostByOpponentHadouItems } from "./hadou"
@@ -1160,7 +1160,9 @@ export function fireFieldEventTriggers(
                 ? [...(extraItems ?? []), ...anyChangeResolvedHandItems(state, pid)]
                 : event === "ownBurstDiscardedByOpponent"
                   ? [...(extraItems ?? []), ...ownBurstDiscardedHandItems(state, pid, eventInfo?.discardedCardIds ?? [])]
-                  : event === "ownCountIncreased" ? [...(extraItems ?? []), ...countIncreasedHandItems(state, pid, eventInfo?.countAfter ?? 0)] : (extraItems ?? [])
+                  : event === "ownCountIncreased" ? [...(extraItems ?? []), ...countIncreasedHandItems(state, pid, eventInfo?.countAfter ?? 0)]
+                  : event === "opponentLifeLost" ? [...(extraItems ?? []), ...opponentLifeLostHandItems(state, pid)]
+                  : event === "opponentHandAdded" ? [...(extraItems ?? []), ...opponentHandAddedHandItems(state, pid, eventInfo)] : (extraItems ?? [])
     // 「ゲーム中に1回」（oncePerGameByName）の枠は、解決に入れるこの入口1か所で取る。
     // 使用済みの同名は入れない（同名2体が同時に集まっても2体目は入らない）。
     // 不発・発動確認の断り・後で飛ばされても戻さない（triggered の entryFrame が

@@ -502,6 +502,11 @@ export function collectBlockRebirths(
     appendRebirthBundle(state, attackerPid, "ブロックされたとき", attackerMatched, items, eventKey)
     let byBlock = false // 見出しの言葉だけに使う（ブロックそのものがきっかけの転醒が1つでもあるか）
     const defenderMatched = matchFieldRebirths(state, blockerPid, (self, when) => {
+        if (when.on === "selfBlocks") {
+            const hit = blockers.some((b) => b.instanceId === self.instanceId)
+            byBlock ||= hit
+            return hit
+        }
         if (when.on === "ownBlocksOrRefreshed") {
             const hit = blockers.some((b) => matchesTarget(state, blockerPid, b, when.filter, self.instanceId))
             byBlock ||= hit

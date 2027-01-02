@@ -1400,6 +1400,8 @@ export type TargetProtectResume = {
     effectSource?: PendingChoice["effectSource"]
     recordScope?: string
     waitingEvent?: string
+    redirectOther?: true // C13A-11（CB13-036）：召喚した自身以外の自分のスピリット1体のみへ対象変更
+    beforeSpiritIds?: string[] // redirectOther 時、召喚前の自スピリット一覧（新規召喚された自身を除外するため）
 } & (
     | {
           stage: "offer"

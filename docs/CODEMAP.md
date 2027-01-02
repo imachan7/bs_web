@@ -4580,8 +4580,11 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/targetProtectSummon.ts
 
 - `ProtectSummonOffer`（型）
+- `RedirectOtherOffer`（型）
 - `protectSummonHandCandidates`（fn）：対象になった自分のスピリット（耐性で受けない個体は除く：Q21007）に対して、手札から召喚できる targetProtectSummon 候補を収集する
+- `handRedirectOtherCandidates`（fn）：C13A-11（CB13-036 フォビドゥンガンダム・Q14169〜Q14173）：自分のスピリットがコスト minSourceCost 以上の相手の効果の対象になるとき、
 - `askTargetProtectSummon`（fn）
+- `askHandRedirectOther`（fn）
 - `resolveTargetProtectChoice`（fn）
 - `runTargetProtectStep`（fn）
 
@@ -4628,6 +4631,9 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `flippedHandItems`（fn）：BS52-X05-1（転醒側）／BS53-X01-1：自分のカードが転醒したとき。条件は転醒前の面で見る（Q8267・Q8417）。
 - `countIncreasedHandItems`（fn）：BS52-XX01〜03-1：自分のカウントが増えたとき。転醒が原因なら flip.ts の同じ列、
 - `leftByOpponentHandItems`（fn）：BS52-X05-1（場離れ側）：系統 family の自分のスピリットが相手によって場を離れたとき。
+- `opponentLifeLostHandItems`（fn）：C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら手札から召喚できる
+- `opponentHandAddedHandItems`（fn）：C13A-10（CB13-037 カラミティガンダム）：相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき手札から召喚できる
+- `ownDestroyedByOpponentHandItems`（fn）：C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき手札から召喚できる
 
 ## server/src/logic/trashFieldMagicReturn.ts
 

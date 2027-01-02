@@ -1,21 +1,38 @@
 // 転醒編の「手札にあるこのカードは、〜したとき、召喚できる」4枝（F52B-4・16・21／F53B-5）の誘発収集。
 // 形は types/effectDefSelfSummon.ts の4枝で1回で決め、ここはきっかけごとに同じ列へ項目を並べるだけ。
 // 召喚の確認・支払い・前に付く処理・「そうしたとき」の続きは handFreeSummon.ts が共通に処理する。
-import type { CardInstance, EffectDef, GameState, PlayerId } from "../type"
+import type { CardInstance, CardType, EffectDef, GameState, PlayerId } from "../type"
 import type { HandSummonBeforeResolved } from "../types/handSummonBefore"
 import type { FieldEventExtraItem } from "./fieldEventTriggers"
 import { getCard, opponentOf } from "./GameState"
 import { noteCoverage } from "../../../shared/coverage"
+import { effectSourceTypeMatches, handCardBanned, zoneSpiritEffectsDisabled } from "../../../shared/rules"
 import { spiritHasFamily } from "../../../shared/rules/keywordState"
 import { canPayHandSummon, effectPayLabel, handSummonBeforeMet, handSummonMinMaintain } from "./handFreeSummon"
 import { instColors, instKind } from "../../../shared/rules/level"
 
-type TenseiHandEffect = Extract<EffectDef, { kind: "freeSummonFromHand"; event: "opponentKourined" | "ownFamilySpiritFlippedOrLeftByOpponent" | "ownCountIncreased" | "ownFlipped" | "anyFlipped" }>
+type TenseiHandEffect = Extract<
+    EffectDef,
+    {
+        kind: "freeSummonFromHand"
+        event:
+            | "opponentKourined"
+            | "ownFamilySpiritFlippedOrLeftByOpponent"
+            | "ownCountIncreased"
+            | "ownFlipped"
+            | "anyFlipped"
+            | "opponentLifeLost"
+            | "opponentHandAddedBySource"
+            | "ownSpiritOrNexusDestroyedByOpponent"
+    }
+>
 
 function handEffects(state: GameState, pid: PlayerId, event: TenseiHandEffect["event"]): { cardId: string; effect: TenseiHandEffect; nth: number }[] {
     const out: { cardId: string; effect: TenseiHandEffect; nth: number }[] = []
     const seen = new Map<string, number>()
     for (const cardId of state.players[pid].hand) {
+        if (zoneSpiritEffectsDisabled(state, cardId)) continue
+        if (handCardBanned(state, pid, cardId) !== null) continue
         for (const e of getCard(cardId).effects ?? []) {
             if (e.kind !== "freeSummonFromHand" || e.event !== event) continue
             const nth = seen.get(cardId) ?? 0
@@ -33,7 +50,7 @@ function item(
     effect: TenseiHandEffect,
     nth: number,
     before: HandSummonBeforeResolved,
-    opts: { thenTargetInstanceId?: string; groupOnce?: string; requiresPendingLeaveOf?: string } = {},
+    opts: { thenTargetInstanceId?: string; groupOnce?: string; requiresPendingLeaveOf?: string; requiresPendingDestructionOf?: string } = {},
 ): FieldEventExtraItem | null {
     if (effect.uniqueByName && nth > 0) return null // 「この効果は重複しない」：同名は1枚だけ提示する
     if (!handSummonBeforeMet(state, pid, cardId, before)) return null
@@ -56,6 +73,7 @@ function item(
         actorPid: pid,
         ...(opts.groupOnce !== undefined ? { groupOnce: opts.groupOnce } : {}),
         ...(opts.requiresPendingLeaveOf !== undefined ? { requiresPendingLeaveOf: opts.requiresPendingLeaveOf } : {}),
+        ...(opts.requiresPendingDestructionOf !== undefined ? { requiresPendingDestructionOf: opts.requiresPendingDestructionOf } : {}),
     }
 }
 
@@ -128,6 +146,65 @@ export function leftByOpponentHandItems(state: GameState, pid: PlayerId, familie
         if (effect.event !== "ownFamilySpiritFlippedOrLeftByOpponent") continue
         if (!families.includes(effect.family)) continue
         const i = item(state, pid, cardId, effect, nth, { kind: "returnOpponentSpiritToDeckBottom" }, { groupOnce: `tenseiHandSummon:left:${pid}:${cardId}:${groupKey}`, ...(requiresPendingLeaveOf !== undefined ? { requiresPendingLeaveOf } : {}) })
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// C13A-10（CB13-035 レイダーガンダム）：相手のライフが減ったとき opponentLifeAtMost 以下なら手札から召喚できる
+export function opponentLifeLostHandItems(state: GameState, pid: PlayerId): FieldEventExtraItem[] {
+    const oppLife = state.players[opponentOf(pid)].life
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "opponentLifeLost")) {
+        if (effect.event !== "opponentLifeLost") continue
+        if (oppLife > effect.opponentLifeAtMost) continue
+        const i = item(state, pid, cardId, effect, nth, { kind: "none" })
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// C13A-10（CB13-037 カラミティガンダム）：相手のブレイヴ/ネクサスの効果で相手の手札が増えたとき手札から召喚できる
+export function opponentHandAddedHandItems(
+    state: GameState,
+    pid: PlayerId,
+    eventInfo?: { byOpponentEffect?: boolean; causeType?: CardType; causeExtraTypes?: CardType[] },
+): FieldEventExtraItem[] {
+    if (eventInfo?.byOpponentEffect !== true) return []
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "opponentHandAddedBySource")) {
+        if (effect.event !== "opponentHandAddedBySource") continue
+        if (!effectSourceTypeMatches(effect.sourceTypes, eventInfo.causeType, eventInfo.causeExtraTypes)) continue
+        const i = item(state, pid, cardId, effect, nth, { kind: "none" })
+        if (i) out.push(i)
+    }
+    return out
+}
+
+// C13A-10（CB13-038(A) ジャスティスガンダム）：指定系統の自分のスピリット/ネクサスが相手によって破壊されたとき手札から召喚できる
+export function ownDestroyedByOpponentHandItems(
+    state: GameState,
+    pid: PlayerId,
+    inst: CardInstance,
+    groupKey: string,
+    requiresPendingDestructionOf: string,
+): FieldEventExtraItem[] {
+    const out: FieldEventExtraItem[] = []
+    for (const { cardId, effect, nth } of handEffects(state, pid, "ownSpiritOrNexusDestroyedByOpponent")) {
+        if (effect.event !== "ownSpiritOrNexusDestroyedByOpponent") continue
+        if (!effect.families.some((f) => spiritHasFamily(state, pid, inst, f))) continue
+        const i = item(
+            state,
+            pid,
+            cardId,
+            effect,
+            nth,
+            { kind: "none" },
+            {
+                groupOnce: `tenseiHandSummon:ownDestroyed:${pid}:${cardId}:${nth}:${groupKey}`,
+                requiresPendingDestructionOf,
+            },
+        )
         if (i) out.push(i)
     }
     return out

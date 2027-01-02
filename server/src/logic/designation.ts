@@ -9,7 +9,7 @@ import type { PickProgress } from "./pickTargets"
 import { currentLevel, getCard, log, suspend, findBattler } from "./GameState"
 import { findSpiritAny, gateTargetedApply, isResisted } from "./EffectModules"
 import { askRedirectOrKagemusha, kagemushaHandCandidates, kourinOriginRedirectCandidates } from "./kagemusha"
-import { askTargetProtectSummon, protectSummonHandCandidates } from "./targetProtectSummon"
+import { askHandRedirectOther, askTargetProtectSummon, handRedirectOtherCandidates, protectSummonHandCandidates } from "./targetProtectSummon"
 
 type RedirectEffect = Extract<NonNullable<ReturnType<typeof getCard>["effects"]>[number], { kind: "targetRedirect" }>
 interface RedirectOffer { source: CardInstance; effect: RedirectEffect; options: string[] }
@@ -23,7 +23,7 @@ function redirectOffers(state: ActionCtx["state"], holder: PlayerId, srcType: Ac
     const offers: RedirectOffer[] = []
     for (const source of effectSources(state, holder)) {
         for (const effect of getCard(source.cardId).effects) {
-            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned" || effect.to === "summonedAndRedesignate") continue
+            if (effect.kind !== "targetRedirect" || effect.includes === "bothSides" || effect.to === "side" || effect.to === "summoned" || effect.to === "summonedAndRedesignate" || effect.to === "chosenOwnOtherThanSummoned") continue
             if (!effectActiveAtLevel(effect.levels, currentLevel(source).level)) continue
             if (effect.turn !== undefined && (effect.turn === "own") !== (holder === state.turnPlayer)) continue
             if (effect.phase !== undefined && state.phase !== effect.phase) continue
@@ -90,6 +90,13 @@ export function settleTargets(
         const protectOffers = protectSummonHandCandidates(state, holder, ids, attempt)
         if (protectOffers.length > 0) {
             askTargetProtectSummon(ctx.targetInstanceId === undefined && settledOneId !== undefined ? { ...ctx, targetInstanceId: settledOneId } : ctx, action, ids, protectOffers)
+            return null
+        }
+    }
+    if (!action.redirectOtherChecked && state.interactiveTargets) {
+        const redirectOtherOffers = handRedirectOtherCandidates(state, holder, ids, attempt, ctx.srcInstanceId ?? ctx.self?.instanceId, ctx.sourceCardId)
+        if (redirectOtherOffers.length > 0) {
+            askHandRedirectOther(ctx.targetInstanceId === undefined && settledOneId !== undefined ? { ...ctx, targetInstanceId: settledOneId } : ctx, action, ids, redirectOtherOffers)
             return null
         }
     }
