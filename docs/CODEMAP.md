@@ -225,7 +225,8 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `activatableAbilities`（fn）
 - `grandwalkerSkills`（fn）：創界神ネクサスの【神技】【転神】のうち、今が使えるタイミングのもの。cost は実際に払う数、missing はあと何個コアがあれば使えるか（0 なら今使える）。
 - `activatableAbility`（fn）
-- `braveCombineOntoSelfCandidates`（fn）：activatableAbility の実体。source＝効果を持つカード、host＝レベル/バトル判定に使うカード
+- `distributeSelfCoresDenial`（fn）：activatableAbility の実体。source＝効果を持つカード、host＝レベル/バトル判定に使うカード
+- `braveCombineOntoSelfCandidates`（fn）
 - `activatedActionResolvable`（fn）：起動能力の「〜することで」の後半を解決できるか（COST_MODEL §1。2026-10-16 ユーザー確認：できないなら起動できない）。
 - `DirectAttackFilter`（型）：指定アタック（canDirectAttack）の対象条件（targetFilter状態条件＋targetMinBpのBP条件）
 - `directAttackFilterOf`（fn）：canDirectAttack の定義から対象条件を組む。forced＝相手の効果で指定が決まっている個体（mustBeAttackTarget）

@@ -317,6 +317,7 @@ function registerHelpers(): void {
         rebirth: [
             {
                 name: "零転醒",
+                whileCombined: true, // 【合体中】と書かれたブレイヴだけが、合体中に発揮できる（CB16-065 と同じ形）
                 levels: null,
                 countMax: 0,
                 when: [{ on: "flashTiming", turn: "both", condition: null }],
