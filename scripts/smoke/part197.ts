@@ -229,6 +229,12 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                     s.players.p1.trashCores = Math.max(s.players.p1.trashCores, 2)
                 }
             }
+            // refresh 等の filter.nameContains（CB15-072-e2「W」/「アクセル」/「スカル」）は、その名前を含む自分の疲労スピリットを置く
+            const nameContainsMatch = entryActJson.match(/"nameContains":\[?"([^"\]]+)"/)
+            if (nameContainsMatch) {
+                const namedSpirit = CARDS.find((c) => c.type === "spirit" && c.name.includes(nameContainsMatch[1]!))
+                if (namedSpirit) put(s, "p1", namedSpirit, coresFor(namedSpirit, 1)).isRested = true
+            }
             const anyNexus = CARDS.find((c) => c.type === "nexus")!
             putNexus(s, "p1", anyNexus, coresFor(anyNexus, 1))
             // 相手のネクサスを破壊する効果（BS31-085-1 等）は相手側にもネクサスを置く
@@ -696,6 +702,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 const matchesMagicPick = (c: CardRow): boolean =>
                     (mp["color"] === undefined || (c.colors ?? []).includes(mp["color"] as string)) &&
                     (mp["family"] === undefined || (c.family ?? []).includes(mp["family"] as string)) &&
+                    (mp["familyAll"] === undefined || (mp["familyAll"] as string[]).every((f) => (c.family ?? []).includes(f))) &&
                     (mpCost === undefined ||
                         (typeof mpCost === "number"
                             ? c.cost === mpCost
@@ -704,7 +711,7 @@ console.log("=== パート197：fieldEvent が、条件を満たした盤面で�
                 // その種別でマジックとして使えるカード（magicAs 持ち）を使う
                 const magics = mp["cardType"] !== undefined
                     ? CARDS.filter((c) => c.type === mp["cardType"] && JSON.stringify(c.effects ?? []).includes('"kind":"magicAs"'))
-                    : CARDS.filter((c) => c.type === "magic")
+                    : CARDS.filter((c) => c.type === "magic" || JSON.stringify(c.effects ?? []).includes('"kind":"magicAs"'))
                 const usedMagic = magics.filter(matchesMagicPick).sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))[0] ?? magics[0]!
                 const caster: PlayerId = event === "ownMagicUsed" ? "p1" : "p2"
                 const magicCard = getCard(usedMagic.cardId)

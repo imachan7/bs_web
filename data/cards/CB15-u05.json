@@ -86,13 +86,13 @@
         ],
         "optional": false,
         "action": {
-          "type": "removeCores",
-          "from": [
-            "grandwalker"
-          ],
+          "type": "takeGrandwalkerCores",
+          "pick": {
+            "side": "opponent"
+          },
           "to": "void",
           "count": "all",
-          "target": "one"
+          "share": "one"
         }
       }
     ]

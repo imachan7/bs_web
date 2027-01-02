@@ -30,6 +30,7 @@ for (const c of [
     temp("T2488-ETERNAL-CARD", "仮面ライダーエターナル", { family: ["仮面"] }),
     temp(T_GREEN_W, "緑Wテスト", { colors: ["green"], symbol: ["green"] }),
     temp(T_BENT, "テストベント", { type: "magic" }),
+    temp("T2488-RYUKI", "変身!! 仮面ライダー龍騎", { type: "magic" }),
 ]) CARD_DB.set(c.cardId, c)
 void T_ETERNAL
 
@@ -122,7 +123,7 @@ console.log("=== 061 最高Lv / アタック時ドロー破棄 ===")
     const s = game()
     const kd = putOnField(s, "p1", T_KD, 1)
     const other = putOnField(s, "p1", VANILLA, 1)
-    resolveAction(s, "p1", null, (getCard("CB15-061").effects[2] as { action: never }).action)
+    resolveAction(s, "p1", null, (getCard("CB15-061").effects[2] as unknown as { action: never }).action)
     assert(currentLevel(kd).level === 2, `061: 仮面導魔が最高Lv (lv=${currentLevel(kd).level})`)
     assert(currentLevel(other).level === 1, "061: 系統不一致は対象外")
 }
@@ -227,9 +228,9 @@ console.log("=== 070 配置時 / フラッシュ自壊シンボル ===")
     const eternal = putOnField(s, "p1", "T2488-ETERNAL-CARD", 1)
     s.players.p2.reserve = 5
     s.players.p2.trashCores = 0
-    const { instanceSymbolCount } = require("../../shared/rules/symbols") as typeof import("../../shared/rules/level")
+    const { instanceSymbolCount } = require("../../shared/rules/symbols") as typeof import("../../shared/rules/symbols")
     const before = instanceSymbolCount(eternal)
-    resolveAction(s, "p1", nexus, (getCard("CB15-070").effects[1] as { action: never }).action)
+    resolveAction(s, "p1", nexus, (getCard("CB15-070").effects[1] as unknown as { action: never }).action)
     assert(instanceSymbolCount(eternal) === before + 1, `070: 相手リザーブ5で紫シンボル+1 (${before}->${instanceSymbolCount(eternal)})`)
     s.players.p2.reserve = 10
     resolveAction(s, "p1", eternal, { type: "settleDerived" } as never)
@@ -327,9 +328,33 @@ console.log("=== 補強: openedBy AND / 手元セット / 070断り / 色 / 同�
 {
     const s = game()
     const self = putOnField(s, "p1", "CB15-066", 1)
-    const { instanceSymbolCount } = require("../../shared/rules/symbols") as typeof import("../../shared/rules/level")
+    const { instanceSymbolCount } = require("../../shared/rules/symbols") as typeof import("../../shared/rules/symbols")
     assert(instanceSymbolCount(self) >= 1, "066: シンボルあり")
     const { instHasColor } = require("../../shared/rules/level") as typeof import("../../shared/rules/level")
     assert(!instHasColor(self, "red") || getCard("CB15-066").colors.includes("red" as never), "066: 色は赤にならない（シンボルのみ）")
+}
+
+console.log("=== 補強2: 066オープン/龍騎破棄回収/軽減 ===")
+{
+    const s = game()
+    const src = putOnField(s, "p1", T_KS5, 1)
+    s.players.p1.deck = ["CB15-066", ...Array(19).fill(VANILLA)]
+    resolveAction(s, "p1", src, { type: "revealOpen", count: 1 } as never)
+    assert(s.players.p1.hand.includes("CB15-066"), "066: 仮面＆戦騎のオープンで手札へ")
+}
+for (const braveId of ["CB15-065", "CB15-066"]) {
+    const s = game()
+    const src = putOnField(s, "p1", "T2488-RYUKI", 1)
+    s.players.p1.deck = [braveId, ...Array(19).fill(VANILLA)]
+    resolveAction(s, "p1", src, { type: "discard", from: "deck", side: "own", count: 1 } as never)
+    assert(s.players.p1.hand.includes(braveId), `${braveId}: 龍騎の効果で破棄され手札へ戻る log=${s.log.slice(-3).join("/")}`)
+}
+{
+    // 066 軽減シンボル赤: 赤シンボルの自分のスピリットがいる場で 066 の実コストが下がる
+    const s = game()
+    putOnField(s, "p1", VANILLA, 1) // 赤シンボル
+    const { effectiveCost } = require("../../server/src/logic/RuleValidator") as typeof import("../../server/src/logic/RuleValidator")
+    const printed = getCard("CB15-066").cost
+    assert(effectiveCost(s, "p1", getCard("CB15-066")) < printed, `066: 赤軽減が効く (${printed}->${effectiveCost(s, "p1", getCard("CB15-066"))})`)
 }
 console.log("すべてのチェックに合格しました 🎉（part2488）")
