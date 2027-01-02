@@ -77,8 +77,13 @@ export function grantedZoneNames(state: GameState, pid: PlayerId, cardId: string
     const card = getCard(cardId)
     if (card.type !== "spirit") return []
     const out: string[] = []
-    // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いは、ゾーンにあるときも効く
+    // F32（BSC19-014-1）・C13A-1（CB13-004(A)・Q14104）：ゾーン（カード状態）での名前扱い
     for (const effect of card.effects) {
+        if (effect.kind === "cardStateNameAs") {
+            noteCoverage(effect, "cardStateNameAs")
+            if (!out.includes(effect.name)) out.push(effect.name)
+            continue
+        }
         if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
         noteCoverage(effect, "nameAsGrant")
         if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)

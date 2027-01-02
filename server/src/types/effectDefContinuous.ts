@@ -1136,6 +1136,20 @@ export type EffectDefContinuous =
       }
     | {
           id: string
+          kind: "cardStateNameAs" // C13A-1（CB13-004(A)・Q14104）：手札・デッキ・トラッシュなどカード状態のときだけカード名：「name」としても扱う。フィールドでは扱わない
+          levels: null
+          name: string
+      }
+    | {
+          id: string
+          kind: "onKeywordReturnToHand" // C13A-7（CB13-030(B)・Q14158）：このスピリットが自分の指定キーワード（【換装】）の効果で手札に戻るとき、戻る前に自身の転醒時効果1つを任意で発揮できる
+          levels: number[]
+          keyword: "kansou"
+          fireOwnTrigger: "onFlip"
+          optional: true
+      }
+    | {
+          id: string
           kind: "fieldCountAsName" // F0911-12（CB09-042-3）：対象（side・targetKinds）すべてを、持ち主のフィールドにあるカード名：「name」としても数えられる。countOwnFieldByName が読む（この効果を受けないスピリット/ネクサスは数えない。Q13737）
           levels: number[] | null
           name: string

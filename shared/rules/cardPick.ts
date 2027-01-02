@@ -20,6 +20,11 @@ export function grantedZoneNames(board: Board, pid: PlayerId, cardId: string): s
     if (c.type !== "spirit") return []
     const out: string[] = []
     for (const effect of c.effects) {
+        if (effect.kind === "cardStateNameAs") {
+            noteCoverage(effect, "cardStateNameAs")
+            if (!out.includes(effect.name)) out.push(effect.name)
+            continue
+        }
         if (effect.kind !== "nameAsGrant" || effect.target !== "self" || effect.selfInZones !== true) continue
         noteCoverage(effect, "nameAsGrant")
         if (!out.includes(effect.nameIncludes)) out.push(effect.nameIncludes)

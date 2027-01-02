@@ -111,6 +111,7 @@ import { applyAttackDiscardToll, askAttackDiscardIfNeeded } from "./attackDiscar
 import { checkBraveHostAsk, placeSummonedOnField } from "./summonPlacement"
 import { takeCoresFromGrandwalker } from "./grandwalker/cores"
 import { addGrandwalkerCores } from "./grandwalker/oracle"
+import { exhaustNexus } from "./state/exhaust"
 
 // 指定アタックのブロック確定（TIMING_CHART §1.10。2026-11-10 ユーザー確認）。
 // アタック時効果と【バースト】の解決がすべて終わった時点で、指定先が有効ならフラッシュ①を行わずブロック宣言へ移る。
@@ -938,6 +939,14 @@ export function doSummon(
     if (mode.kind === "flashSummon" && mode.returnSpiritInstanceId !== undefined) {
         const retSp = player.field.spirits.find((s) => s.instanceId === mode.returnSpiritInstanceId)
         if (retSp !== undefined) markBounce(state, pid, retSp, "hand", card.name)
+    }
+    // C13A-8（CB13-031(A)）：条件に合う回復状態の自分のネクサス1つを疲労させることでコストを支払わずに召喚する
+    if (mode.kind === "flashSummon" && mode.exhaustNexusInstanceId !== undefined) {
+        const exNx = player.field.nexuses.find((n) => n.instanceId === mode.exhaustNexusInstanceId)
+        if (exNx !== undefined) {
+            exhaustNexus(state, pid, exNx, { kind: "cost", actorPid: pid, sourceType: card.type })
+            log(state, `${player.name}は${card.name}の効果で${getCard(exNx.cardId).name}を疲労させた。`)
+        }
     }
     const { placedFromField, millFallbackSoulMaintain, soulTrashed } = executeSummonCorePay(
         state, pid, payPlan, cost, isSoulSoku || isSoulCoreToTrash, soulSokuBase, soulSokuFromReserve, paySources, paySoulCoreFromReserve,

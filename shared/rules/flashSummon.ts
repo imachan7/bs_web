@@ -480,7 +480,7 @@ export function flashSummonKeyword(
     return entry !== undefined ? entry.keyword : undefined
 }
 
-// フラッシュ召喚（flashSummonFromHand payment:"free"）による無償召喚か（BS35-033。余分コストは別に加算）
+// フラッシュ召喚（flashSummonFromHand payment:"free" / "freeExhaustOwnNexus"）による無償召喚か（BS35-033・CB13-031(A)。余分コストは別に加算）
 export function isFlashFreeSummon(
     board: Board,
     pid: PlayerId,
@@ -488,7 +488,8 @@ export function isFlashFreeSummon(
     zone: "hand" | "tegamoto" | "tegamotoFaceDown" = "hand",
 ): boolean {
     if (!board.isFlashTiming) return false
-    return activeFlashSummonFromHand(board, pid, cardId, zone)?.payment === "free"
+    const payment = activeFlashSummonFromHand(board, pid, cardId, zone)?.payment
+    return payment === "free" || payment === "freeExhaustOwnNexus"
 }
 
 export function isFlashHandSummon(board: Board, pid: PlayerId, cardId: string): boolean {

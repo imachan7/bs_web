@@ -490,6 +490,10 @@ export function trashCardNameMatches(cardId: string, needle: string, board?: Boa
     const found = c.effects.find((e) => e.kind === "trashNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
     if (found) noteCoverage(found, "trashNameAs")
     if (found !== undefined) return true
+    // C13A-1（CB13-004(A)・Q14104）：カード状態のときだけ別名扱いする常時効果（トラッシュもカード状態）
+    const cardStateName = c.effects.find((e) => e.kind === "cardStateNameAs" && (exact ? e.name === needle : e.name.includes(needle)))
+    if (cardStateName) noteCoverage(cardStateName, "cardStateNameAs")
+    if (cardStateName !== undefined) return true
     // F32（BSC19-014-1）：このスピリット/スピリットカード自身の名前扱いはトラッシュでも効く。
     const selfName = c.effects.find((e) => e.kind === "nameAsGrant" && e.target === "self" && e.selfInZones === true && (exact ? e.nameIncludes === needle : e.nameIncludes.includes(needle)))
     if (selfName) noteCoverage(selfName, "nameAsGrant")

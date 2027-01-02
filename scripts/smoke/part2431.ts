@@ -295,17 +295,21 @@ function makeTenshinGrandwalker(name: string): string {
     return registerTempCard(card)
 }
 
-function makeMismatchBraveFor(front: FrontCard, back: BackCard): string {
-    synthCounter += 1
-    const cardId = `SWEEP-BRAVE-MISMATCH-${synthCounter}`
-    // cardName は部分一致のため、裏名に表名が含まれない場合のみ使う。含まれる場合は色・コスト差を使う
+function makeMismatchBraveFor(front: FrontCard, back: BackCard): string | null {
+    // cardName は部分一致のため、裏名に表名が含まれない場合のみ使う。含まれる場合は色・コスト・系統の差を使う
+    const lostFamily = front.family.find((f) => !back.family.includes(f))
     const cond = !back.name.includes(front.name)
         ? { cardName: front.name }
         : front.colors.length === 1 && (back.colors.length !== 1 || back.colors[0] !== front.colors[0])
             ? { onlyColor: front.colors[0]! }
             : front.cost !== back.cost
                 ? { minCost: front.cost, maxCost: front.cost }
-                : { color: front.colors[0]! }
+                : lostFamily !== undefined
+                    ? { family: lostFamily }
+                    : null
+    if (cond === null) return null
+    synthCounter += 1
+    const cardId = `SWEEP-BRAVE-MISMATCH-${synthCounter}`
     const card: CardData = {
         cardId,
         name: cardId,
@@ -721,6 +725,11 @@ function fireRebirthWhen(
         }
         case "flashTiming": {
             const atk = putOnField(s, "p1", VANILLA, 1)
+            if (when.condition !== null) {
+                const symCard = [...CARD_DB.values()].find((c) => c.type === "spirit" && c.symbol.length >= when.condition!.anyFieldSpiritMinSymbols)
+                assert(symCard !== undefined, `${front.cardId} flashTiming: シンボル${when.condition.anyFieldSpiritMinSymbols}以上のスピリットが見つからない`)
+                putOnField(s, "p1", symCard!.cardId, 1)
+            }
             s.turnPlayer = "p1"
             s.priorityPlayer = "p1"
             s.phase = "attack"
@@ -728,6 +737,15 @@ function fireRebirthWhen(
             act(s, "p2", { type: "pass" })
             const err = act(s, "p1", { type: "rebirthFlash", instanceId: self.instanceId })
             assert(err === null, `${front.cardId} flashTiming: ${err ?? ""}`)
+            return
+        }
+        case "opponentSpiritAttacksOrBlocks": {
+            const oppAtk = putOnField(s, "p2", VANILLA, 1)
+            s.turnPlayer = "p2"
+            s.priorityPlayer = "p2"
+            s.phase = "attack"
+            const err = act(s, "p2", { type: "attack", instanceId: oppAtk.instanceId })
+            assert(err === null, `${front.cardId} opponentSpiritAttacksOrBlocks: ${err ?? ""}`)
             return
         }
         case "ownCoresReached": {
@@ -1116,24 +1134,28 @@ for (const front of FRONT_CARDS) {
             }
             // 5b. 裏の条件に合わないブレイヴ → 分離する
             {
-                scenarioCount += 1
-                const s = freshGame()
-                const self = putOnField(s, "p1", front.cardId, coresForRebirth(front, primaryRb))
                 const mismatchId = makeMismatchBraveFor(front, back)
-                const brave = putOnField(s, "p1", mismatchId, 1)
-                attachBrave(s, "p1", self, brave)
-                prepareRebirthPay(s, primaryRb.pay)
-                const pref = fireRebirthWhen(s, front, self, primaryWhen)
-                if (primaryWhen.on !== "flashTiming") {
-                    const gotPrompt = drainUntilRebirthOrDone(s, front, true, pref)
-                    assert(gotPrompt, `${front.cardId} 合体分離: 転醒選択が出る`)
-                    act(s, "p1", { type: "resolveChoice", option: findRebirthOption(s, front)! })
+                if (mismatchId !== null) {
+                    scenarioCount += 1
+                    const s = freshGame()
+                    const self = putOnField(s, "p1", front.cardId, coresForRebirth(front, primaryRb))
+                    const brave = putOnField(s, "p1", mismatchId, 1)
+                    attachBrave(s, "p1", self, brave)
+                    prepareRebirthPay(s, primaryRb.pay)
+                    const pref = fireRebirthWhen(s, front, self, primaryWhen)
+                    if (primaryWhen.on !== "flashTiming") {
+                        const gotPrompt = drainUntilRebirthOrDone(s, front, true, pref)
+                        assert(gotPrompt, `${front.cardId} 合体分離: 転醒選択が出る`)
+                        act(s, "p1", { type: "resolveChoice", option: findRebirthOption(s, front)! })
+                    }
+                    finishAfterRebirthChoice(s, true)
+                    const flipped = findInstanceAnywhere(s, self.instanceId)
+                    assert(flipped?.cardId === back.cardId, `${front.cardId} 合体分離: 裏返った`)
+                    assert(!hostsOf(s.players.p1, brave).some((h) => h.instanceId === self.instanceId), `${front.cardId} 合体分離: 条件に合わないブレイヴが分離した`)
+                    expectFlips(s, 1, `${front.cardId} 合体分離`, "stayed")
+                } else {
+                    skipped.push({ cardId: front.cardId, item: "5b.合体分離", reason: "裏のカード名・色・コスト・系統がすべて表を包含するため不一致の合体条件を作れない" })
                 }
-                finishAfterRebirthChoice(s, true)
-                const flipped = findInstanceAnywhere(s, self.instanceId)
-                assert(flipped?.cardId === back.cardId, `${front.cardId} 合体分離: 裏返った`)
-                assert(!hostsOf(s.players.p1, brave).some((h) => h.instanceId === self.instanceId), `${front.cardId} 合体分離: 条件に合わないブレイヴが分離した`)
-                expectFlips(s, 1, `${front.cardId} 合体分離`, "stayed")
             }
         } else {
             // スピリット → ネクサス／創界神ネクサス：通常ブレイヴは必ず離れる

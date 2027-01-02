@@ -25,7 +25,7 @@ import { discardDeclaredBurstInternalHandler, resumeDeclaredBurstInternalHandler
 import { openedExtraToHandPickHandler } from "../keywords/openedExtraToHand"
 import { openedDirectCombineSummonStepHandler } from "../keywords/openedDirectCombineSummon"
 import { handSwapWithFieldInternalHandler, swapSelfWithZoneHandler, swapSelfWithZoneInternalHandler, swapWithHandInternalHandler } from "../handSwap"
-import { resolveHandSwapOnEventHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
+import { completeHandSwapOnEventHandler, resolveHandSwapOnEventHandler, resolveKansouBeforeReturnHandler, setKeywordTurnLimitHandler } from "../keywords/kansou"
 import { applyAttackLifeDamageGuardInternalHandler, applyAttackLifeDamageInternalHandler, chooseCoAttackLifeOrderInternalHandler } from "../battleResolve"
 import { freeMagicOnLifeLossUseHandler, handLifeGuardThenPayHandler, lifeGuardPlaceSelfOnFieldHandler, finishLifeLossRevealExcludeHandler } from "../tegamotoLifeGuard"
 import { burstThenPayFlashHandler } from "../keywords/burst"
@@ -276,6 +276,8 @@ const ACTION_HANDLERS: ActionRegistry = {
     handSwapWithFieldInternal: handSwapWithFieldInternalHandler,
     swapWithHandInternal: swapWithHandInternalHandler,
     resolveHandSwapOnEvent: resolveHandSwapOnEventHandler,
+    resolveKansouBeforeReturn: resolveKansouBeforeReturnHandler,
+    completeHandSwapOnEvent: completeHandSwapOnEventHandler,
     setKeywordTurnLimit: setKeywordTurnLimitHandler,
     swapSelfWithZone: swapSelfWithZoneHandler,
     swapSelfWithZoneInternal: swapSelfWithZoneInternalHandler,

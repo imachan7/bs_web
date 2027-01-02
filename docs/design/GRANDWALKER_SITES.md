@@ -66,7 +66,7 @@
 | `server/src/logic/flashUseTax.ts` | 1 |
 | `server/src/logic/EffectModules.ts` | 4 |
 | `server/src/logic/effectCounters.ts` | 2 |
-| `server/src/logic/GameEngine.ts` | 1 |
+| `server/src/logic/GameEngine.ts` | 2 |
 | `server/src/logic/GameState.ts` | 2 |
 | `server/src/logic/PhaseManager.ts` | 7 |
 | `server/src/logic/actions/bounce.ts` | 13 |
@@ -132,6 +132,7 @@
 | `shared/rules/handCardTax.ts` | 1 |
 | `shared/rules/handSwap.ts` | 2 |
 | `shared/rules/handUsage.ts` | 6 |
+| `shared/rules/keywordState.ts` | 1 |
 | `shared/rules/kourin.ts` | 2 |
 | `shared/rules/level.ts` | 3 |
 | `shared/rules/payMoveSoulCore.ts` | 1 |
@@ -269,6 +270,7 @@
 | 関数 | 式（置き換える前） | 分け | どうしたか |
 | :-- | :-- | :-- | :-- |
 | `familyGrantConditionMet` | `const onField = [...player.field.spirits, ...player.field.nexuses]` | 数える・いる | `referencedNexuses` |
+| `flashSummonExhaustNexusCandidates` | `player.field.nexuses.filter(...)` | 対象にする | 足さない（C13A-8 疲労させて召喚する通常ネクサス候補。創界神は疲労しない） |
 
 ### shared/rules/kourin.ts
 
@@ -460,6 +462,7 @@
 | `doSummon` | `for (const s of [...player.field.spirits, ...player.field.nexuses]) {` | 発生源・個体を探す | `nexusInstances` |
 | `doSummon` | `const src = [...battlers(player), ...player.field.nexuses].find((s) => s.instanceId === sokuFreeSource)` | 発生源・個体を探す | `nexusInstances` |
 | `requestResshinsokuDestination` | `const targets = [...battlers(player), ...player.field.nexuses]` | コア | 足さない |
+| `doSummon` | `player.field.nexuses.find((n) => n.instanceId === exhaustNexusInstanceId)` | 対象にする | 足さない（C13A-8 疲労させて召喚する通常ネクサス。創界神は疲労しない） |
 
 ### server/src/logic/GameState.ts
 

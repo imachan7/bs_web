@@ -487,7 +487,7 @@ console.log("=== 1. 15種類のきっかけ（動く / 動かない） ===")
 // 1-15. flashTiming（BS52-034：フラッシュ効果ではないのでフラッシュ使用禁止でも使える）
 {
     const p = registerPair("FLASH_REB", {
-        when: [{ on: "flashTiming" }],
+        when: [{ on: "flashTiming", turn: "both", condition: null }],
         pay: { type: "cost", cost: 1 },
     })
     const s = makeState(false)
@@ -881,7 +881,7 @@ console.log("=== 8. レビュー指摘の回帰確認（ライフ減少順・フ
         const pFieldPay = registerPair("FLASH_FIELD_PAY", {
             frontType: "nexus",
             backType: "spirit",
-            when: [{ on: "flashTiming" }],
+            when: [{ on: "flashTiming", turn: "both", condition: null }],
             cores: { type: "voidCore" },
             pay: { type: "cost", cost: 1 },
         })

@@ -585,6 +585,17 @@ export function flashSummonReturnSpiritCandidates(
     return board.players[pid].field.spirits.filter((sp) => !isWaiting(sp) && matchesTarget(board, pid, sp, filter))
 }
 
+// C13A-8（CB13-031(A)）：flashSummonFromHand（payment:"freeExhaustOwnNexus"）で疲労させられる回復状態の自分のネクサス候補
+export function flashSummonExhaustNexusCandidates(
+    board: Board,
+    pid: PlayerId,
+    filter: { color: Color; family: string },
+): CardInstance[] {
+    return board.players[pid].field.nexuses.filter(
+        (n) => !n.isRested && !isWaiting(n) && instColors(n).includes(filter.color) && instFamilies(n).includes(filter.family),
+    )
+}
+
 // kind:"flashSummonFromHand" の条件・ターン回数制限を満たすか（フラッシュ召喚・メインステップのリザーブ限定発揮の共通判定）
 export function flashSummonFromHandConditionMet(
     board: Board,
@@ -597,6 +608,7 @@ export function flashSummonFromHandConditionMet(
     if (e.onceScope === "name" && me.onceByNameUsed?.[card(cardId).name + e.id.slice(e.id.lastIndexOf("-e"))] === board.turn) return false
     if (e.payment === "free" && e.discardHandCost !== undefined && !canDiscardHand(board, pid)) return false
     if (e.payment === "returnOwnSpiritToHand" && flashSummonReturnSpiritCandidates(board, pid, e.returnOwnSpiritFilter).length === 0) return false
+    if (e.payment === "freeExhaustOwnNexus" && flashSummonExhaustNexusCandidates(board, pid, e.exhaustOwnNexusFilter).length === 0) return false
     if (e.payment === "normal" && "requireOtherHandAtLeast" in e && e.requireOtherHandAtLeast !== undefined) {
         const otherHand = zone === "hand" ? handSizeOf(me) - 1 : handSizeOf(me)
         if (otherHand < e.requireOtherHandAtLeast) return false
