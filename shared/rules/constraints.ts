@@ -36,7 +36,7 @@ import { cardNameContains, instMatchesCostFilter, matchesTarget, resolveSelfRela
 import { lifeGuardBounds } from "./lifeGuard"
 import { uTriggerHittingNow } from "./uTrigger"
 import { combatants, countedSpirits, isTenshin } from "./tenshin"
-export { hasArmorAgainst, hasCostArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
+export { hasArmorAgainst, hasCostArmorAgainst, hasTpArmorAgainst, hasHeavyArmorAgainst, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, heavyArmorColorsOf, hasBraveImmuneAgainst } from "./armor"
 
 // ---- 制約・免疫 ----
 
@@ -1254,7 +1254,7 @@ export function timedRecordsOn(
 }
 
 // この個体に期間つき効果で与えられたキーワード（colors＝【装甲】の色、sourceMaxCost＝【PS装甲】【弾幕】の上限コスト）
-export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[]; sourceMaxCost?: number; count?: number }[] {
+export function timedKeywords(board: Board, inst: CardInstance): { keyword: Keyword; colors?: Color[]; sourceMaxCost?: number; sourceLevels?: number[]; count?: number }[] {
     return timedRecordsOn(board, inst, false, (r) => r.content.some((c) => c.type === "keyword"))
         .flatMap((r) => r.content)
         .flatMap((c) => (c.type === "keyword" ? [c] : []))

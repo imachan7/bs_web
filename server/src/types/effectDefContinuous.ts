@@ -561,6 +561,7 @@ export type EffectDefContinuous =
           keywordFilterAny?: Keyword[]
           colors?: Color[]
           sourceMaxCost?: number
+          sourceLevels?: number[]
           costFilter?: { max?: number; min?: number }
           phase?: Phase
           turn?: "own" | "opponent"

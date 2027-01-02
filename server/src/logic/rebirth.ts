@@ -303,6 +303,7 @@ function buildRebirthOptionInfo(state: GameState, pid: PlayerId, inst: CardInsta
     const { level, bp, willDeplete } = previewFlip(state, pid, inst.instanceId, backCard, afterCores)
     return {
         backCardId: frontCard.backFace,
+        rebirthName: rebirth.name,
         afterLevel: level,
         afterBp: bp,
         coresText: coresDescription(rebirth.cores),
@@ -322,6 +323,7 @@ function buildMagicRebirthOptionInfo(state: GameState, pid: PlayerId, magicEntry
             : previewMagicFlipToBrave(state, pid, backCard, rebirth.cores.type === "ownSpiritOrReserveOnSpiritState")
     return {
         backCardId: frontCard.backFace,
+        rebirthName: rebirth.name,
         afterLevel: level,
         afterBp: bp,
         coresText: coresDescription(rebirth.cores),
@@ -1081,7 +1083,7 @@ function executeAllToVoid(state: GameState, pid: PlayerId, inst: CardInstance, l
 
 // === 束ねた《転醒》の解決ハンドラ ===
 
-function candidateOptionLabels(valid: { cardId: string }[]): string[] {
+function candidateOptionLabels(valid: { cardId: string; rebirth: RebirthDef }[]): string[] {
     const counts = new Map<string, number>()
     for (const v of valid) {
         const name = getCard(v.cardId).name
@@ -1092,7 +1094,8 @@ function candidateOptionLabels(valid: { cardId: string }[]): string[] {
         const name = getCard(v.cardId).name
         const idx = (seen.get(name) ?? 0) + 1
         seen.set(name, idx)
-        return (counts.get(name) ?? 0) > 1 ? `${name}（${idx}）を転醒` : `${name}を転醒`
+        const verb = v.rebirth.name === "零転醒" ? "零転醒" : "転醒"
+        return (counts.get(name) ?? 0) > 1 ? `${name}（${idx}）を${verb}` : `${name}を${verb}`
     })
 }
 
@@ -1177,10 +1180,11 @@ const rebirthBundleInternalHandler: ActionHandler<"rebirthBundleInternal"> = (ct
                 }
             })
             const firstSelf = valid[0]!.kind === "field" ? valid[0]!.inst : null
+            const verb = valid.every((v) => v.rebirth.name === "零転醒") ? "零転醒" : "転醒"
             requestChoice(
                 state,
                 pid,
-                `${action.reason}：転醒するカードを選んでください（転醒は同時に使えません）`,
+                `${action.reason}：${verb}するカードを選んでください（転醒は同時に使えません）`,
                 [],
                 false,
                 action,

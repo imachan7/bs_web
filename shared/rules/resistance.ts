@@ -17,8 +17,8 @@ import type {
 import { battleBlockerIds } from "../../server/src/type"
 import type { Board } from "../board"
 import { card } from "../cardDb"
-import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, sourceCardTypeOf, timedPlayerRules, timedRecordsOn } from "./constraints"
-import { resolveSourceCosts } from "./immunity"
+import { activeConstraints, activeConstraintsWithSource, hasArmorAgainst, hasBraveImmuneAgainst, hasCostArmorAgainst, hasGlobalConstraint, hasHeavyArmorAgainst, hasMagicImmunity, hasSuperArmorAgainst, hasSuperHeavyArmorAgainst, hasTpArmorAgainst, sourceCardTypeOf, timedPlayerRules, timedRecordsOn } from "./constraints"
+import { resolveSourceCosts, resolveSourceOriginalCosts, resolveSourceSpiritLevel } from "./immunity"
 import { noteHeldKeyword, spiritHasFamily, spiritHasKeyword } from "./keywordState"
 import { KEYWORDS, cardHasColor, cardHasKourin, currentLevel, effectActiveAtLevel, instHasColor, instTeams } from "./level"
 import { effectLevelMet } from "./ignoreEffectLevel"
@@ -289,6 +289,18 @@ function boardResistanceAgainstOne(
     }
     if (!pierces(attempt.pierce, "danmaku") && hasCostArmorAgainst(board, targetOwnerPid, target, "danmaku", sourceCosts, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.danmaku.label}】` }
+    }
+    // 【VPS装甲：コスト＊】（CB13・CB16。Q1404〜Q1408）。本来のコストが指定以下の相手の効果すべて（全種別・バースト含む）を受けない。
+    // 【PS装甲】【装甲】とは別枠のため armorDisabled の影響を受けない
+    const sourceOriginalCosts = resolveSourceOriginalCosts(board, attempt.sourceInstanceId, attempt.sourceCardId, attempt.sourceType)
+    if (!pierces(attempt.pierce, "vpsArmor") && hasCostArmorAgainst(board, targetOwnerPid, target, "vpsArmor", sourceOriginalCosts, attempt.pierce)) {
+        return { category: "armor", label: `【${KEYWORDS.vpsArmor.label}】` }
+    }
+    // 【TP装甲：Lv＊】（CB13。Q1362〜Q1364）。指定Lvの相手のスピリットの効果だけを受けない（ブレイヴの召喚時効果等は対象外）。
+    // 【装甲】とは別枠のため armorDisabled の影響を受けない
+    const sourceSpiritLevel = resolveSourceSpiritLevel(board, attempt.sourceInstanceId, attempt.sourceType)
+    if (!pierces(attempt.pierce, "tpArmor") && hasTpArmorAgainst(board, targetOwnerPid, target, sourceSpiritLevel, attempt.pierce)) {
+        return { category: "armor", label: `【${KEYWORDS.tpArmor.label}】` }
     }
     if (!pierces(attempt.pierce, "heavyArmor") && attempt.sourceType !== "ultimate" && hasHeavyArmorAgainst(target, attempt.sourceColors, board, attempt.pierce)) {
         return { category: "armor", label: `【${KEYWORDS.heavyArmor.label}】` }
