@@ -5106,6 +5106,23 @@ const SCENES = [
       await clickSel(c.A, '#choice-options [data-ex-group="0"]', 300)
     },
   },
+  // CB13-X05 アルケーガンダム：3コストまでを支払う（何コスト払うか → どのコアで払うか）。リザーブだけで足りると自動で払うので2個にする
+  ...[false, true].map((pay) => ({
+    id: pay ? "payTiersPay" : "payTiers", name: `31c4 CB13-X05：3コストまでを支払う（${pay ? "払うコアを選ぶ" : "何コスト払うか"}）`,
+    turn: "me", phase: "attack",
+    board: () => ({ me: base({ reserve: 2, field: { spirits: [{ cardId: "CB13-X05", cores: 2 }, ...spirits(1, 0, 2)], nexuses: [] } }), opp: base({ field: { spirits: spirits(2), nexuses: [] } }) }),
+    run: async (c) => {
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB13-X05"]', 900)
+      await find(c.B, "パス")
+      await press(c.B, "パス", 900)
+      await clickSel(c.A, '#my-spirits .card[data-card-id="CB13-X05"]', 700)
+      if (!c.A.querySelector("#choice-options button")) await press(c.A, "起動", 700)
+      await find(c.A, "3コスト支払う", "#choice-options button")
+      if (!pay) return
+      await press(c.A, "3コスト支払う", 700)
+      await waitSel(c.A, "#choice-options .pay-sheet")
+    },
+  })),
   {
     id: "tegamotoBraveSummon",
     name: "31d 手元のブレイヴ SD44-RV003 を召喚するとき、合体先を選ぶ場面（#2180）",
