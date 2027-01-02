@@ -1463,7 +1463,7 @@ export function commitPendingDestruction(
     let soulTrashed = false
     let soulToReserve = false
     if (soulCoreOnInstance(player, inst.instanceId)) {
-        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state))
+        const soulToTrash = !(handRedirectByWaiting !== undefined && toHand) && (redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state, ownerPid, "spirit"))
         if (soulToTrash) {
             soulTrashed = moveSoulCore(player, { zone: "trash" }, inst)
         } else {
@@ -1493,7 +1493,7 @@ export function commitPendingDestruction(
             ? "reserve"
             : redirect === "void"
               ? "void"
-              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state)
+              : redirect === "trash" || destroyRedirect?.kind === "coresToTrash" || destroyedCoresGoToTrash(state, ownerPid, "spirit")
                 ? "trash"
                 : "reserve"
     // F60（BSC24-X03-2）：破壊されたスピリットのLvと同じ数だけ通常コアをボイドへ。ソウルコアは上でリザーブ等へ退避済み

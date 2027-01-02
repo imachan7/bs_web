@@ -212,6 +212,7 @@ export type EffectDefSelfSummon =
           zones: ("hand" | "trash")[]
           phaseTurn?: { phase: Phase; turn: "own" | "opponent" | "both" } // 『相手のアタックステップ』等の限定（省略＝いつでも）
           condition?: { ownLifeAtMost: number } // 減った後のライフがこの数以下のときだけ
+          cost?: { trashToDeckBottom: { pick: CardPick; count: number } } // C16A-5（CB16-009）：自分のトラッシュの条件に合うカードN枚をデッキの下に戻すことで召喚する
           then?: EffectAction // 召喚したときの原因を問わない後続（F5253-20・BS52-RV005）
           thenOnEffectLoss?: never
           keywordActivatedFilter?: never

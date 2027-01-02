@@ -14,7 +14,7 @@ export type HandGainFrom = "deck" | "trash" | "revealed" | "field" | "tegamoto" 
 // kind: "constraint" は発生源自身への制約だが、こちらは発生源の持ち主に関係なく両陣営のスピリット／ネクサスすべてに効く
 // （RuleValidator.hasGlobalConstraint 経由）。片側限定の型は「発生源の持ち主」「相手」と明記してある。
 export type GlobalConstraintDef =
-    | { type: "ownBraveIndestructibleByOpponent"; family: string } // 発生源の持ち主の合体スピリットのブレイヴのうち、この系統を持つものは相手の効果で破壊されない（BS23-031。destroyCombinedBrave が読む。ホストごと破壊される場面は止めない）
+    | { type: "ownBraveIndestructibleByOpponent"; family?: FamilyFilter; color?: Color; includeSpiritState?: true } // 発生源の持ち主のブレイヴ（既定＝合体中のみ、includeSpiritState:true でスピリット状態も含む。C16A-3：CB16-004）のうち、指定の系統・色を持つものは相手の効果で破壊されない（BS23-031。destroyCombinedBrave・destroyGate が読む。ホストごと破壊される場面は止めない）
     | { type: "suppressSpiritSoul"; maxCost: number } // コスト maxCost 以下のスピリットすべて（両陣営）の【スピリットソウル】（kind:"symbolWhenSummoning"）は発揮しない（BS29-070。Q22651：自分の側にも効く）。判定は shared/cost.ts の activeSummoningSymbolEffects（読み手はそこ1か所だけ）
     | { type: "singleCoreCantAct" } // コア1個のスピリットはアタックもブロックもできない（両陣営）
     | { type: "singleCoreCantAttack" } // アタックのみ不可（ブロックは可。両陣営）
@@ -24,7 +24,7 @@ export type GlobalConstraintDef =
     | { type: "cantAttackByCost"; costs: number[]; minCost?: number; kinds: ("spirit" | "ultimate")[] } // opponentCantAttackByCost の両陣営版。kinds は必須（書き忘れによる対象種別のずれを防ぐ）
     | { type: "opponentCantBlockByCost"; costs: number[] } // opponentCantAttackByCost のブロック版（発生源の持ち主から見た相手のスピリットだけ。phase/turn は instCantBlockByCost が読む）
     | { type: "cantBlockByCost"; costs: number[] } // cantAttackByCost のブロック版（両陣営）
-    | { type: "cantBounce"; by?: "effect"; to?: ("hand" | "deck")[]; target?: ResolvedTargetFilter } // 両陣営のスピリットは、フィールドから to（省略＝手札のみ。デッキへ戻すのは止めない）へ戻らない。by:"effect" は効果による戻し（「〜することで」の支払いとして戻すのも効果のうち。2026-11-07 ユーザー確認）だけを止め、省略は原因を問わない。target＝戻される側の絞り込み。phase/turn はエントリ直下を見る（bounceDenial）
+    | { type: "cantBounce"; side?: "own"; by?: "effect" | "opponentEffect"; to?: ("hand" | "deck")[]; target?: ResolvedTargetFilter; includeBrave?: true } // 両陣営（side:"own"＝発生源の持ち主のみ）のスピリット（includeBrave:true なら合体中・スピリット状態のブレイヴも含む。C16A-8：CB16-015）は、フィールドから to（省略＝手札のみ。デッキへ戻すのは止めない）へ戻らない。by:"effect" は効果による戻し（「〜することで」の支払いとして戻すのも効果のうち。2026-11-07 ユーザー確認）だけを止め、by:"opponentEffect" は相手の効果による戻しだけ、省略は原因を問わない。target＝戻される側の絞り込み。phase/turn はエントリ直下を見る（bounceDenial）
     | { type: "opponentBounceToDeckBottom" } // 発生源の持ち主から見た相手のスピリット/アルティメットが手札に戻るとき、原因を問わず持ち主のデッキの下に戻る（BS31-X04-3。判定は bounceGate の bounceRedirectToDeckBottom 1か所。対象に取っていない効果なので戻される側の装甲は見ない。Q5340）
     | { type: "bounceRedirect"; byEffectOf?: "own"; byOwnGrandwalkerSkill?: string; subjectSide: "opponent" | "any"; kinds?: ("spirit" | "ultimate")[]; to: ("deckTop" | "deckBottom" | "excluded")[]; cost?: EffectAction } // 手札に戻る予定の個体の行き先をデッキの上/下・除外へ振り替える一般器（BS34-066-2・BS47-041 等）。to==="hand" のままの待機個体だけを対象にする。cost は既存の pay 判定・支払いを使い、順番選択は既存の bounceRedirectOrder を使う（Q22716：戻ることが決まった個体の振り替えは【超装甲】で防げない）
     | { type: "opponentNexusesUnexhaustable"; phase?: Phase } // 発生源の持ち主から見た相手のネクサスは疲労させられない（【強襲】の疲労元等も止める）。phase 指定時はそのステップ中のみ

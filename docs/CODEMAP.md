@@ -2616,6 +2616,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `detachBraveByOwnerChoice`（fn）：相手の効果で分離させられるとき、**コアの移動はブレイヴの持ち主が行う**（BRAVE.md §12.5.1）。
 - `separateBraveFromHost`（fn）：合体条件を外れた（上限を超えた）ブレイヴを host から外す。異魔神ブレイヴがもう1体とも合体していれば、
 - `separateBravesCantCombine`（fn）：下にカードがある相手スピリットの既合体の即時強制分離（Q5003〜Q5007）。
+- `ownBraveProtectedFromOpponent`（fn）：globalConstraint "ownBraveIndestructibleByOpponent"：持ち主側の発生源が、相手の効果による破壊から守っているか
 - `destroyCombinedBrave`（fn）：合体中のブレイヴ**だけ**を破壊する（BRAVE.md §6.5。2026-09-02 ユーザー確認）。
 - `destroyCombinedBraves`（fn）：1つの効果で破壊されるブレイヴは同時破壊（1つでも同じ手順。PENDING_STATE §3 C6〜C8。2026-11-16 ユーザー確認）。
 - `collectBraveDestroyItems`（fn）：合体中のブレイヴの破壊で誘発するものを items へ集める（効果の出口では他の破壊の列と1本にするため、集める部分だけ分けてある）
@@ -3208,6 +3209,12 @@ export されている関数・定数・型の置き場。名前で引いて、�
 - `TRASH_SUMMON_OPTION`（const）
 - `notifyOwnFieldMagicPlaced`（fn）：F31-13：自分のフィールドにタイプ（【歌】等）を持つマジックが置かれたとき、
 - `resolveHandFreeSummon`（fn）：破壊・召喚などで誘発した効果の列に並んだ「〜のとき召喚できる」1枚分。
+
+## server/src/logic/handFreeSummonTrashCost.ts
+
+- `payReturnOwnTrashToDeckBottom`（fn）
+- `resumeReturnOwnTrashToDeckBottom`（fn）
+- `payReturnOpponentSpiritToDeckBottom`（fn）
 
 ## server/src/logic/handGate.ts
 
@@ -3946,7 +3953,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 ## server/src/logic/nexusZone.ts
 
 - `placeNexusOnField`（fn）
-- `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）
+- `takeNexusOffField`（fn）：場にいなければ undefined。onSoulToReserve は[ソウルコア]がリザーブへ移ったことを呼び出し側へ運ぶ必須コールバック（CB09-037-1）。
 
 ## server/src/logic/oncePerGameKeyword.ts
 
@@ -5266,7 +5273,7 @@ export されている関数・定数・型の置き場。名前で引いて、�
 
 ## server/src/types/handSummonBefore.ts
 
-- `HandSummonBefore`（型）：手札から誘発して召喚する効果（転醒編 F52B-4・16・21／F53B-5）の、召喚前に付く処理・条件。
+- `HandSummonBefore`（型）
 - `HandSummonBeforeResolved`（型）
 
 ## server/src/types/ifCond.ts

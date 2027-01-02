@@ -116,6 +116,8 @@ const VERIFIED: Record<string, string> = {
     "BS49-X02": "flashSummonFromHand の requireOtherHandAtLeast: 1 が手札1枚を裏向きで手元に置けるかを召喚前に検証し（Q7853）、召喚を選んだ時点でコストを払って実行する",
     "BS49-019": "burstActivationNegate（excludeOwnTegamotoFaceDown: 2）が破棄できるバーストかつ裏向き手元2枚以上のときだけ任意選択（断れる）を必ず出す（Q7778〜Q7781）",
     "BS48-044": "chooseActionMode が「相手のバースト1つを破棄する／破棄しない」の2択を必ず出し（バーストが無いときはモード1が候補から外れる）、破棄できなかったとき（耐性含む）と破棄しなかったときの両方でブロックされないを解決する（Q7720）",
+    "CB16-001": "「見せることで手札に加える」は peekOwnDeckTop（pick + revealToTake: true）が対話では手札に加える（見せる）／加えない（見せずに上か下へ戻す）の選択を必ず出す（C16A-1・Q14544）",
+    "CB16-009": "「デッキの下に戻すことで、コストを支払わずに召喚する」は freeSummonFromHand（event: ownLifeLost, cost.trashToDeckBottom）が対話では召喚するか＋戻す3枚の選択を必ず出し、トラッシュに3枚無ければ候補に出ない（C16A-5・Q14557）",
 }
 
 function countGates(node: unknown): number {

@@ -39,6 +39,7 @@ import { kyoshuAlternativePays, kyoshuIncludesGrandwalker, kyoshuLimitOf, kyoshu
 import { resolveSoulDriveAltPay, soulDriveAltPayCandidates } from "./soulDriveAltPay"
 import { canPaySelfSoulCoreRewrite, resolveSelfSoulCorePayRewrite } from "./soulCorePayRewrite"
 import { destroyBraveHostCandidates } from "../braveTargetGate"
+import { ownBraveProtectedFromOpponent } from "../brave"
 import { canPayLife, lifeCostQuery, lifeLossAllowed } from "../lifeGate"
 import { normalLifeOf } from "../lifeCores"
 import { grandwalkerTakeableCores, matchingGrandwalkers } from "../../../../shared/rules/grandwalker"
@@ -363,7 +364,7 @@ const CHECKERS: Partial<Record<EffectAction["type"], Checker>> = {
             const hosts = battlers(oppPlayer).filter((sp) => (sp.braveRefs ?? []).some((r) => r.instanceId === b.instanceId))
             if ((hosts.length > 0 ? hosts : [b]).some((h) => resistanceAgainst(state, opp, h, attempt) !== null)) return false
             if (hosts.some((h) => getCard(h.cardId).effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "combinedBraveIndestructible" && entryActive(state, opp, h, e, currentLevel(h).level)))) return false
-            if (effectSources(state, opp).some((src) => getCard(src.cardId).effects.some((e) => e.kind === "globalConstraint" && e.constraint.type === "ownBraveIndestructibleByOpponent" && getCard(b.cardId).family.includes(e.constraint.family) && entryActive(state, opp, src, e, currentLevel(src).level)))) return false
+            if (ownBraveProtectedFromOpponent(state, opp, b, { sourcePid: owner })) return false
             return true
         })
         const need = action.countCounter !== undefined ? countedAmount(state, owner, opp, self, action.count ?? 1, action.countCounter, srcType) : (action.count ?? 1)

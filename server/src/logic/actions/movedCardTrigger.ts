@@ -6,7 +6,7 @@ import { instIsKourin } from "../../../../shared/rules/kourin"
 import { isCombinedAttackEntry } from "../../../../shared/rules/effectHeading"
 import { cardNameIs, currentLevel, instColors, instIsCombined, spiritHasFamily, trashCardEffectsDisabled } from "../../../../shared/rules"
 import type { CardInstance, EffectAction, EffectDef } from "../../type"
-import { getCard, log } from "../GameState"
+import { getCard, log, opponentOf } from "../GameState"
 import { requestChoice } from "../EffectModules"
 import { lastMovedOf } from "../record"
 import { stampOnAttackMill } from "../triggers"
@@ -86,6 +86,8 @@ const fireLastMovedTriggerHandler: ActionHandler<"fireLastMovedTrigger"> = (ctx,
                 return state.players[owner].tegamoto.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
             case "trash":
                 return state.players[owner].trashCards.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
+            case "opponentTrash":
+                return state.players[opponentOf(owner)].trashCards.filter((id) => matchesPick(id, action.pick, undefined, ctx.sourceCardId, state, owner, self))
             case "ownField":
                 return targetableSpirits(state, owner, (sp) => {
                     const pick = action.pick

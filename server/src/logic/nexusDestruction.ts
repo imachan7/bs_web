@@ -7,7 +7,7 @@ import { isTrashWaiting } from "../../../shared/rules/waiting"
 import type { CardInstance, DestroyContext, EffectAction, EventBurstCheck, GameState, PlayerId, ResumeFrame } from "../type"
 import type { CollectedTrigger } from "./blockDeclared"
 import { destroyDenial } from "./destroyGate"
-import { resolveAction } from "./EffectModules"
+import { destroyedCoresGoToTrash, resolveAction } from "./EffectModules"
 import { fireFieldEventTriggers, type FieldEventExtraItem } from "./fieldEventTriggers"
 import { getCard, log, opponentOf, pushResumeFrames, resolveInOrder } from "./GameState"
 import { eventBurstsFrame, fireEventBursts } from "./keywords/burst"
@@ -209,7 +209,8 @@ export function commitPendingNexusDestruction(
     if (!isTrashWaiting(inst)) return false
     const player = state.players[ownerPid]
     let soulToReserve = false
-    const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true })
+    const coresToTrash = destroyedCoresGoToTrash(state, ownerPid, "nexus")
+    const left = takeNexusOffField(state, ownerPid, inst.instanceId, () => { soulToReserve = true }, coresToTrash)
     delete inst.waiting
     if (left === undefined) return false
     player.trashCards.push(zoneCardId(inst))

@@ -1801,7 +1801,7 @@ const resolveHandFreeSummonHandler: ActionHandler<"resolveHandFreeSummon"> = (ct
 }
 
 const attackEndedZoneFreeSummonInternalHandler: ActionHandler<"attackEndedZoneFreeSummonInternal"> = (ctx, action) => {
-    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action, ctx.targetInstanceId)
+    resolveAttackEndedZoneFreeSummonInternal(ctx.state, action, ctx.targetInstanceId, ctx.chosenCardIndex)
 }
 
 // 破壊したカードを lastMoved に残す（if の cond.last・カウンタ lastCost が読む。IF_UNIFY.md §5）。

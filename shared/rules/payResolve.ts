@@ -78,11 +78,11 @@ import { filterHasRecordAxis, normalizeFilterForPay, SELF_REQUIRED } from "./fil
 import { discardPayableShared } from "./payDiscard"
 import { handGainCapFor, handGainDenial } from "./handGate"
 import { cardSelfImmuneInZone } from "./cardSelfImmunity"
-import { bofuCountFor } from "./keywordState"
+import { bofuCountFor, matchesFamilyFilter } from "./keywordState"
 import { countSpiritsWeighted } from "./bp"
 import { kyokaBonus } from "./kyoka"
 import { canPayRewrittenSoulCoreCost, isSelfSoulCoreToTrashCost, selfSoulCoreToTrashRewriteOption } from "./soulCorePayRewrite"
-import { isOnlyColor, instColors, instFamilies, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
+import { isOnlyColor, instColors, instFamilies, instHasColor, instKind, battlers, bravesOf, currentLevel, effectSources, instBaseCost, instMinLevelCores, isTrashCardProtected } from "./level"
 import { magicFreeUseCandidates } from "./magicUse"
 import { boardResistanceAgainst, effectSourceTypeMatches, hasNexusEffectImmunity, isExhaustImmuneOnBoard } from "./resistance"
 import {
@@ -1108,7 +1108,8 @@ export function canPayResolveShared(
                             (e) =>
                                 e.kind === "globalConstraint" &&
                                 e.constraint.type === "ownBraveIndestructibleByOpponent" &&
-                                card(b.cardId).family.includes(e.constraint.family) &&
+                                (e.constraint.color === undefined || instHasColor(b, e.constraint.color)) &&
+                                (e.constraint.family === undefined || matchesFamilyFilter(board, opp, b, e.constraint.family)) &&
                                 entryActive(board, opp, src, e, currentLevel(src).level),
                         ),
                     )

@@ -62,9 +62,11 @@ export function cantBounceActive(
     target: CardInstance,
     to: "hand" | "deck",
     byEffect: boolean,
+    actorPid?: PlayerId,
 ): boolean {
     // B35-7：無効化されている間は持ち主側の発生源の分だけ飛ばす（相手側の発生源の分は残る）
     const negated = ownBounceImmunityNegated(board, ownerPid, target)
+    const isCombinedBrave = board.players[ownerPid].field.combinedBraves.some((b) => b.instanceId === target.instanceId)
     for (const pid of ["p1", "p2"] as PlayerId[]) {
         if (negated && pid === ownerPid) continue
         for (const source of effectSources(board, pid)) {
@@ -72,11 +74,14 @@ export function cantBounceActive(
             for (const effect of card(source.cardId).effects) {
                 if (effect.kind !== "globalConstraint" || effect.constraint.type !== "cantBounce") continue
                 const c = effect.constraint
+                if (c.side === "own" && pid !== ownerPid) continue
+                if (isCombinedBrave && c.includeBrave !== true) continue
                 if (!entryActive(board, pid, source, effect, level)) continue
                 if (effect.phase !== undefined && board.phase !== effect.phase) continue
                 if (effect.turn === "own" && pid !== board.turnPlayer) continue
                 if (effect.turn === "opponent" && pid === board.turnPlayer) continue
                 if (c.by === "effect" && !byEffect) continue
+                if (c.by === "opponentEffect" && (!byEffect || actorPid === undefined || actorPid === ownerPid)) continue
                 if (!(c.to ?? ["hand"]).includes(to)) continue
                 if (c.target && !matchesTarget(board, ownerPid, target, c.target)) continue
                 noteCoverage(effect, "globalConstraint")

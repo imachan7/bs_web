@@ -38,8 +38,11 @@ import {
     imajinDualSwapHosts,
     imajinSwapTargetSlot,
     instColors,
+    instFamilies,
+    instHasColor,
     isGrandwalkerHost,
     isImajinBrave,
+    matchesFamilyFilter,
     matchingImajinSlots,
 } from "../../../shared/rules"
 import { isWaiting } from "../../../shared/rules/waiting"
@@ -306,13 +309,23 @@ function combinedBraveIndestructibleFor(state: GameState, ownerPid: PlayerId, ho
 }
 
 // globalConstraint "ownBraveIndestructibleByOpponent"：持ち主側の発生源が、相手の効果による破壊から守っているか
-function braveProtectedFromOpponent(state: GameState, ownerPid: PlayerId, brave: CardInstance, context?: DestroyContext): boolean {
+// isSpiritState:true のときは includeSpiritState:true の効果だけを見る（C16A-3：CB16-004）
+export function ownBraveProtectedFromOpponent(
+    state: GameState,
+    ownerPid: PlayerId,
+    brave: CardInstance,
+    context?: DestroyContext,
+    isSpiritState = false,
+): boolean {
     if (context?.sourcePid === undefined || context.sourcePid === ownerPid) return false
     for (const source of effectSources(state, ownerPid)) {
         const level = currentLevel(source).level
         for (const effect of getCard(source.cardId).effects) {
             if (effect.kind !== "globalConstraint" || effect.constraint.type !== "ownBraveIndestructibleByOpponent") continue
-            if (!getCard(brave.cardId).family.includes(effect.constraint.family)) continue
+            const c = effect.constraint
+            if (isSpiritState && c.includeSpiritState !== true) continue
+            if (c.color !== undefined && !instHasColor(brave, c.color)) continue
+            if (c.family !== undefined && !matchesFamilyFilter(state, ownerPid, brave, c.family)) continue
             if (!entryActive(state, ownerPid, source, effect, level)) continue
             noteCoverage(effect, "globalConstraint")
             return true
@@ -345,7 +358,7 @@ export function destroyCombinedBraves(state: GameState, ownerPid: PlayerId, targ
         return true
     })
     const passed = uniqueTargets.filter(({ host, brave }) => {
-        if (!combinedBraveIndestructibleFor(state, ownerPid, host) && !braveProtectedFromOpponent(state, ownerPid, brave, context)) return true
+        if (!combinedBraveIndestructibleFor(state, ownerPid, host) && !ownBraveProtectedFromOpponent(state, ownerPid, brave, context)) return true
         log(state, `${getCard(host.cardId).name}のブレイヴ「${getCard(brave.cardId).name}」は破壊されない。`)
         return false
     })
